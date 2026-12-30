@@ -1,0 +1,39 @@
+name: Supabase Keep-Alive & Backup
+
+on:
+  schedule:
+    # Ping every 5 days so Supabase Free does not pause after 7 days idle.
+    - cron: '0 8 */5 * *'
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Ping Supabase REST endpoint
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "SUPABASE_URL or SUPABASE_ANON_KEY secret not set; skipping ping."
+            exit 0
+          fi
+          curl --fail --silent --show-error \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/" >/dev/null
+          echo "Supabase keep-alive ping succeeded."
+
+      - name: Optional weekly pg_dump backup
+        if: env.SUPABASE_DB_URL != ''
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          pg_dump "$SUPABASE_DB_URL" --schema=public --no-owner --no-acl -Fc -f backup.dump
+      - name: Upload DB backup artifact
+        if: env.SUPABASE_DB_URL != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-backup-${{ github.run_id }}
+          path: backup.dump
+          retention-days: 30

@@ -12,4 +12,8 @@ supabase/.temp/
 supabase/.branches/
 android/
 ios/
+coverage/
+.vitest/
+expo-env.d.ts
+graphify-out/
 .DS_Store

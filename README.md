@@ -1,7 +1,31 @@
 # Family Recipes
 
-A private family recipe app (Android) with photo/video recipes, flexible sections, diet + custom tags, and live family/friends group sync.
+A private Android family recipe app with unlimited-length photo/video uploads, dynamic recipe sections, required Diet + custom tags, live group sync, and owner-controlled collaborative editing.
 
-See [docs/PLAN.md](docs/PLAN.md) for the full implementation plan.
+- **Implementation plan:** [docs/PLAN.md](docs/PLAN.md)
+- **Setup & APK release guide:** [docs/SETUP.md](docs/SETUP.md)
 
-Stack: Expo (React Native) · Supabase · Cloudflare R2
+## Stack
+
+- **App:** Expo (React Native) + TypeScript + `expo-router` + TanStack Query (MMKV offline cache)
+- **Database / Auth / Realtime:** Supabase (PostgreSQL + RLS + Edge Functions + Google Sign-In)
+- **Media:** Cloudflare R2 private bucket with 10 MB resumable multipart uploads & streaming signed URLs
+- **Notifications:** Expo Push (FCM V1) for new recipes only
+
+## Local Verification
+
+```bash
+npm install
+npm run typecheck        # TypeScript strict check
+npm test                 # Vitest (includes real Postgres RLS suite via PGlite)
+npm run check:functions  # Deno typecheck for all 5 Supabase Edge Functions
+```
+
+## Project Layout
+
+- `app/` — `expo-router` screens (Auth, Recipes, Groups, Tags, Settings, Editor, History, Join)
+- `src/` — types, storage, services, chunked upload queue, UI components, and tests
+- `supabase/migrations/` — Postgres schema, triggers, RLS policies, and transactional RPCs
+- `supabase/functions/` — R2 multipart upload, signed streaming URL, notification, and GC Edge Functions
+- `supabase/tests/` — pgTAP test suite (run in GitHub Actions CI)
+- `invite-page/` — static redirect page for WhatsApp invite links

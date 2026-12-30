@@ -1,0 +1,34 @@
+project_id = "family-recipes"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[auth]
+enabled = true
+site_url = "familyrecipes://"
+additional_redirect_urls = ["familyrecipes://**"]
+jwt_expiry = 3600
+enable_signup = true
+
+[functions.media-upload-start]
+verify_jwt = true
+
+[functions.media-upload-complete]
+verify_jwt = true
+
+[functions.media-url]
+verify_jwt = true
+
+[functions.notify-members]
+verify_jwt = false
+
+[functions.media-gc]
+verify_jwt = false
