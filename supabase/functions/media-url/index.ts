@@ -1,5 +1,5 @@
 import { corsHeaders, errorResponse, jsonResponse } from '../_shared/cors.ts';
-import { loadR2Config, presignGetObject } from '../_shared/r2.ts';
+import { loadS3Config, presignGetObject } from '../_shared/s3.ts';
 import { getEnv, requireUser } from '../_shared/supabase.ts';
 
 const VIEW_URL_TTL_SEC = 60 * 60; // 1 hour
@@ -42,15 +42,15 @@ Deno.serve(async (req) => {
       return errorResponse(error.message, 500);
     }
 
-    const r2 = loadR2Config(getEnv);
+    const s3 = loadS3Config(getEnv);
     const expiresAt = new Date(Date.now() + VIEW_URL_TTL_SEC * 1000).toISOString();
     const urls: Record<string, { url: string; thumbUrl: string | null; expiresAt: string }> = {};
 
     await Promise.all(
       (rows ?? []).map(async (row) => {
         const [url, thumbUrl] = await Promise.all([
-          presignGetObject(r2, row.object_key, VIEW_URL_TTL_SEC),
-          row.thumb_key ? presignGetObject(r2, row.thumb_key, VIEW_URL_TTL_SEC) : Promise.resolve(null),
+          presignGetObject(s3, row.object_key, VIEW_URL_TTL_SEC),
+          row.thumb_key ? presignGetObject(s3, row.thumb_key, VIEW_URL_TTL_SEC) : Promise.resolve(null),
         ]);
         urls[row.id] = { url, thumbUrl, expiresAt };
       }),

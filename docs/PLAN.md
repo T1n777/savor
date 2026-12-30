@@ -20,7 +20,7 @@ A family recipe app (Android APK) where:
 | App | **Expo (React Native) + TypeScript**, expo-router | Fast to build. EAS builds the APK. **EAS Update** pushes fixes to installed phones without a new APK. |
 | Database / auth / realtime | **Supabase** (Postgres, Auth, Realtime, Edge Functions) | The sharing rules are relational, and Postgres **Row Level Security (RLS)** enforces them inside the database. |
 | Login | Google Sign-In (native) → `supabase.auth.signInWithIdToken` | Works from a sideloaded APK once the APK's signing-key fingerprint (SHA-1) is registered with Google. |
-| **Media storage** | **Cloudflare R2** (private bucket). Edge Functions check permissions and hand out short-lived upload/download links. | No file-size limit that matters (5 TB per object), **no download (egress) fees**, 10 GB free and about $0.015/GB-month after that. Supabase Storage's free plan caps files at **50 MB**, which rules out long videos. |
+| **Media storage** | **Self-hosted Garage** on `tinapple-server` (private S3 bucket exposed over Let's Encrypt HTTPS via Tailscale Funnel on `:10000`). Edge Functions check permissions and hand out short-lived upload/download links. | $0 storage and **$0 egress**, lightweight Rust binary (~40 MB RAM), supports S3 multipart uploads and HTTP `Range` streaming, reachable by both Supabase Cloud and family/friends' phones without needing Tailscale installed on every phone. Supabase Storage's free plan caps files at **50 MB**, which rules out long videos. |
 | Sync | Supabase Realtime (as a "something changed" signal) + **TanStack Query** cache | The data itself always comes from queries filtered by RLS. |
 | Offline reading | TanStack Query saved to MMKV + `expo-image` disk cache | Works in the kitchen with no internet. |
 | Push | Expo Push, using Firebase Cloud Messaging (FCM) V1 credentials | Android push requires a (free) Firebase project, used **only** for notifications. |
@@ -160,7 +160,7 @@ recipe_media (
   id uuid pk, recipe_id → recipes on delete cascade,
   uploaded_by uuid → profiles,
   type text check (type in ('image','video')),
-  object_key text,  thumb_key text,       -- R2 keys: recipes/{recipe_id}/{media_id}/...
+  object_key text,  thumb_key text,       -- Garage S3 keys: recipes/{recipe_id}/{media_id}/...
   status text check (status in ('uploading','ready','failed')),
   width int, height int, duration_sec numeric, size_bytes bigint,
   position int, created_at
@@ -242,7 +242,7 @@ create function can_edit_recipe(r recipes) returns bool ... -- owner or exists(r
 - `save_recipe(payload, expected_version)`: checks permissions, rejects restricted-field changes from non-owners, checks the version, writes the recipe, sections and tags, writes a revision, then bumps `version`, `updated_at` and `last_edited_by`
 - `restore_revision(revision_id)`: owner only
 - `copy_recipe(recipe_id)`: creates a private copy, including copying the media files
-- `delete_account()`: deletes all of the user's rows and queues deletion of their R2 media
+- `delete_account()`: deletes all of the user's rows and queues deletion of their unreferenced Garage media
 
 ---
 
@@ -252,7 +252,7 @@ create function can_edit_recipe(r recipes) returns bool ... -- owner or exists(r
 sequenceDiagram
     participant App
     participant EF as Edge Function
-    participant R2 as Cloudflare R2
+    participant S3 as Garage (tinapple-server)
     participant DB as Postgres
 
     App->>App: compress (720p) + generate thumbnail
@@ -260,19 +260,19 @@ sequenceDiagram
     EF->>DB: can_edit_recipe? insert recipe_media(status=uploading)
     EF-->>App: multipart upload id + presigned part URLs
     loop each 10 MB part (resumable)
-        App->>R2: PUT part
+        App->>S3: PUT part
     end
     App->>EF: media-upload-complete(parts)
-    EF->>R2: complete multipart
+    EF->>S3: complete multipart
     EF->>DB: status=ready
 ```
 
 - **No duration limit.** Videos are compressed on the phone to **720p H.264 at about 2 Mbps (≈15 MB per minute)**, with an optional "keep original quality" setting. A 30-minute video is about 450 MB.
 - **Resumable chunked uploads.** The upload queue is saved on the phone. If the app is killed or the network drops, it resumes from the last finished chunk when the app reopens. The recipe saves immediately and media shows "uploading…" until done.
 - **Android realities.** Compressing a long video takes minutes. The upload screen shows progress and keeps the screen awake. Fully background uploads (through an Android foreground service) are a later improvement.
-- **Viewing.** The `media-url` Edge Function checks `can_view_recipe` and returns a download link valid for 1 hour. R2 supports seeking (HTTP range requests), so long videos stream and can be scrubbed without downloading the whole file. Thumbnails are cached on disk.
-- **Housekeeping.** An R2 lifecycle rule cancels unfinished uploads after 7 days. A weekly Edge Function deletes R2 objects that have no `recipe_media` row. The Settings screen shows storage used.
-- **Cost:** 10 GB free (about 11 hours of 720p video), then about **$0.15 per extra 10 GB per month**, with no download charges.
+- **Viewing.** The `media-url` Edge Function checks `can_view_recipe` and returns a download link valid for 1 hour. Garage supports seeking (HTTP range requests), so long videos stream and can be scrubbed without downloading the whole file. Thumbnails are cached on disk.
+- **Housekeeping.** The weekly `media-gc` Edge Function aborts unfinished multipart uploads older than 7 days and deletes unreferenced objects queued in `media_delete_queue`. The Settings screen shows upload queue status.
+- **Cost:** **$0/month** (self-hosted on `tinapple-server` with 60 GB assigned on NVMe, expandable anytime).
 
 > [!NOTE]
 > **Spike in Phase 0:** reading a large file in chunks for multipart upload on React Native. Candidates are the expo-file-system `File`/`FileHandle` API and `react-native-blob-util`. Prove a 1 GB upload works on a real device before building on it.
@@ -340,8 +340,8 @@ flowchart LR
 - [ ] Expo + TypeScript + expo-router, lint, EAS project. `preview` build profile → **APK**.
 - [ ] Supabase project and local stack, migrations in git, GitHub Actions CI (lint, typecheck, `supabase test db`)
 - [ ] Google OAuth: Web client + Android client (SHA-1 of the debug **and** EAS keystores) → native sign-in
-- [ ] Cloudflare R2 bucket + API token stored as Supabase secrets
-- [ ] **Spike:** 1 GB chunked resumable upload to R2 from a real Android device
+- [x] Self-hosted Garage S3 bucket on `tinapple-server` + Tailscale Funnel `:10000` + API key
+- [ ] **Spike:** 1 GB chunked resumable upload to `tinapple-server` from a real Android device
 - [ ] **Spike:** on-device 720p video compression speed for a 10-minute clip
 - **Done when:** you can sign in on an APK and the 1 GB upload works.
 
@@ -350,7 +350,7 @@ flowchart LR
 - [ ] Default tag seeding. Diet is required in the database and the UI.
 - [ ] `save_recipe` RPC with versioning and a revision snapshot
 - [ ] Dynamic sections editor
-- [ ] Media pipeline: pick multiple → compress → resumable queue → R2 → thumbnails → carousel and video player
+- [ ] Media pipeline: pick multiple → compress → resumable queue → Garage S3 → thumbnails → carousel and video player
 - [ ] Filters (diet, tags), full-text search, offline read cache
 - **Done when:** Mom can create, edit and filter recipes with long videos on her phone.
 
@@ -373,7 +373,7 @@ flowchart LR
 
 ### Phase 4: Polish and release (about 4–5 days)
 - [ ] Cooking mode, empty states, icon and splash screen
-- [ ] Sentry error reporting, weekly media cleanup, R2 unfinished-upload rule
+- [ ] Sentry error reporting, weekly `media-gc` cleanup (stale multipart + deleted objects)
 - [ ] Supabase keep-alive (the free tier pauses after 7 idle days) via a scheduled GitHub Action, plus a weekly `pg_dump` backup to a private location
 - [ ] Signed release APK through EAS, shared by link. EAS Update channel for over-the-air fixes. In-app "new APK available" prompt for changes that need a fresh install.
 
@@ -404,7 +404,7 @@ flowchart LR
 | Item | Cost |
 |---|---|
 | Supabase | Free (keep-alive needed). Pro at $25/month only if the database grows past 500 MB, which is unlikely. |
-| Cloudflare R2 | Free up to 10 GB, then about $0.015/GB-month, with no download fees |
+| Media storage (Garage on `tinapple-server`) | $0 (self-hosted, 60 GB assigned on NVMe, $0 egress) |
 | Firebase (push only) | Free |
 | Expo EAS | Free tier (limited monthly builds; local builds are also possible) |
 | Distribution | $0 (APK) |

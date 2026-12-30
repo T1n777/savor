@@ -9,7 +9,7 @@ A private Android family recipe app with unlimited-length photo/video uploads, d
 
 - **App:** Expo (React Native) + TypeScript + `expo-router` + TanStack Query (MMKV offline cache)
 - **Database / Auth / Realtime:** Supabase (PostgreSQL + RLS + Edge Functions + Google Sign-In)
-- **Media:** Cloudflare R2 private bucket with 10 MB resumable multipart uploads & streaming signed URLs
+- **Media:** Self-hosted **Garage** S3 object storage on `tinapple-server` (exposed over HTTPS via Tailscale Funnel on `:10000`), with 10 MB resumable multipart uploads & streaming signed URLs
 - **Notifications:** Expo Push (FCM V1) for new recipes only
 
 ## Local Verification
@@ -26,6 +26,6 @@ npm run check:functions  # Deno typecheck for all 5 Supabase Edge Functions
 - `app/` — `expo-router` screens (Auth, Recipes, Groups, Tags, Settings, Editor, History, Join)
 - `src/` — types, storage, services, chunked upload queue, UI components, and tests
 - `supabase/migrations/` — Postgres schema, triggers, RLS policies, and transactional RPCs
-- `supabase/functions/` — R2 multipart upload, signed streaming URL, notification, and GC Edge Functions
+- `supabase/functions/` — Garage S3 multipart upload, signed streaming URL, notification, and GC Edge Functions
 - `supabase/tests/` — pgTAP test suite (run in GitHub Actions CI)
 - `invite-page/` — static redirect page for WhatsApp invite links

@@ -1,10 +1,11 @@
-// Pure Web Crypto AWS SigV4 client for Cloudflare R2 (zero Node/AWS SDK dependencies).
+// Pure Web Crypto AWS SigV4 client for S3-compatible object storage (self-hosted Garage on tinapple-server).
 
-export interface R2Config {
-  accountId: string;
+export interface S3Config {
+  endpoint: string; // e.g. https://tinapple-server.tail3dee69.ts.net:10000
+  region: string; // e.g. garage
   accessKeyId: string;
   secretAccessKey: string;
-  bucket: string;
+  bucket: string; // e.g. family-recipes-media
 }
 
 export interface CompletedPart {
@@ -14,12 +15,22 @@ export interface CompletedPart {
 
 const encoder = new TextEncoder();
 
-export function loadR2Config(getEnv: (k: string) => string): R2Config {
+function tryGetEnv(getEnv: (k: string) => string, key: string, fallback: string): string {
+  try {
+    const val = getEnv(key);
+    return val || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function loadS3Config(getEnv: (k: string) => string): S3Config {
   return {
-    accountId: getEnv('R2_ACCOUNT_ID'),
-    accessKeyId: getEnv('R2_ACCESS_KEY_ID'),
-    secretAccessKey: getEnv('R2_SECRET_ACCESS_KEY'),
-    bucket: getEnv('R2_BUCKET_NAME'),
+    endpoint: getEnv('S3_ENDPOINT'),
+    region: tryGetEnv(getEnv, 'S3_REGION', 'garage'),
+    accessKeyId: getEnv('S3_ACCESS_KEY_ID'),
+    secretAccessKey: getEnv('S3_SECRET_ACCESS_KEY'),
+    bucket: tryGetEnv(getEnv, 'S3_BUCKET_NAME', 'family-recipes-media'),
   };
 }
 
@@ -31,6 +42,7 @@ function encodeRfc3986(str: string): string {
 
 function encodeKeyPath(key: string): string {
   return key
+    .replace(/^\/+/, '')
     .split('/')
     .map((segment) => encodeRfc3986(segment))
     .join('/');
@@ -70,7 +82,7 @@ async function hmacSha256(key: ArrayBuffer | Uint8Array, data: string): Promise<
 async function deriveSigningKey(
   secretAccessKey: string,
   dateStamp: string,
-  region = 'auto',
+  region: string,
   service = 's3',
 ): Promise<ArrayBuffer> {
   const kDate = await hmacSha256(encoder.encode(`AWS4${secretAccessKey}`), dateStamp);
@@ -87,20 +99,37 @@ export function formatAmzDate(date: Date): { amzDate: string; dateStamp: string 
   };
 }
 
-function r2Host(cfg: R2Config): string {
-  return `${cfg.accountId}.r2.cloudflarestorage.com`;
+function resolveEndpoint(
+  cfg: S3Config,
+  key: string,
+): { origin: string; host: string; canonicalUri: string } {
+  const parsed = new URL(cfg.endpoint);
+  const basePath = parsed.pathname.replace(/\/+$/, '');
+  const cleanKey = key.replace(/^\/+/, '');
+  const canonicalUri = cleanKey
+    ? `${basePath}/${encodeRfc3986(cfg.bucket)}/${encodeKeyPath(cleanKey)}`
+    : `${basePath}/${encodeRfc3986(cfg.bucket)}`;
+  return {
+    origin: parsed.origin,
+    host: parsed.host, // includes :port when non-default (RFC 9110 §7.2)
+    canonicalUri,
+  };
+}
+
+function compareAscii(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function canonicalQueryString(params: Array<[string, string]>): string {
   return params
     .map(([k, v]) => [encodeRfc3986(k), encodeRfc3986(v)] as const)
-    .sort((a, b) => (a[0] === b[0] ? a[1].localeCompare(b[1]) : a[0].localeCompare(b[0])))
+    .sort((a, b) => (a[0] === b[0] ? compareAscii(a[1], b[1]) : compareAscii(a[0], b[0])))
     .map(([k, v]) => `${k}=${v}`)
     .join('&');
 }
 
-export async function buildPresignedR2Url(options: {
-  config: R2Config;
+export async function buildPresignedS3Url(options: {
+  config: S3Config;
   method: 'GET' | 'PUT' | 'HEAD' | 'DELETE';
   key: string;
   expiresSec?: number;
@@ -109,9 +138,8 @@ export async function buildPresignedR2Url(options: {
 }): Promise<string> {
   const { config, method, key, expiresSec = 3600, queryParams = {}, now = new Date() } = options;
   const { amzDate, dateStamp } = formatAmzDate(now);
-  const host = r2Host(config);
-  const canonicalUri = `/${encodeRfc3986(config.bucket)}/${encodeKeyPath(key)}`;
-  const region = 'auto';
+  const { origin, host, canonicalUri } = resolveEndpoint(config, key);
+  const region = config.region || 'garage';
   const service = 's3';
   const scope = `${dateStamp}/${region}/${service}/aws4_request`;
 
@@ -145,11 +173,11 @@ export async function buildPresignedR2Url(options: {
   const signingKey = await deriveSigningKey(config.secretAccessKey, dateStamp, region, service);
   const signature = toHex(await hmacSha256(signingKey, stringToSign));
 
-  return `https://${host}${canonicalUri}?${cqs}&X-Amz-Signature=${signature}`;
+  return `${origin}${canonicalUri}?${cqs}&X-Amz-Signature=${signature}`;
 }
 
-export async function signedR2Fetch(options: {
-  config: R2Config;
+export async function signedS3Fetch(options: {
+  config: S3Config;
   method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   key: string;
   queryParams?: Record<string, string>;
@@ -168,9 +196,8 @@ export async function signedR2Fetch(options: {
   } = options;
 
   const { amzDate, dateStamp } = formatAmzDate(now);
-  const host = r2Host(config);
-  const canonicalUri = `/${encodeRfc3986(config.bucket)}/${encodeKeyPath(key)}`;
-  const region = 'auto';
+  const { origin, host, canonicalUri } = resolveEndpoint(config, key);
+  const region = config.region || 'garage';
   const service = 's3';
   const scope = `${dateStamp}/${region}/${service}/aws4_request`;
   const payloadHash = await sha256Hex(body ?? '');
@@ -220,7 +247,7 @@ export async function signedR2Fetch(options: {
   };
   delete fetchHeaders['host'];
 
-  const url = `https://${host}${canonicalUri}${cqs ? `?${cqs}` : ''}`;
+  const url = `${origin}${canonicalUri}${cqs ? `?${cqs}` : ''}`;
   const requestBody = body === undefined
     ? undefined
     : typeof body === 'string'
@@ -234,11 +261,11 @@ export async function signedR2Fetch(options: {
 }
 
 export async function createMultipartUpload(
-  config: R2Config,
+  config: S3Config,
   key: string,
   contentType: string,
 ): Promise<string> {
-  const res = await signedR2Fetch({
+  const res = await signedS3Fetch({
     config,
     method: 'POST',
     key,
@@ -247,23 +274,23 @@ export async function createMultipartUpload(
   });
   const xml = await res.text();
   if (!res.ok) {
-    throw new Error(`R2 CreateMultipartUpload failed (${res.status}): ${xml}`);
+    throw new Error(`S3 CreateMultipartUpload failed (${res.status}): ${xml}`);
   }
   const match = xml.match(/<UploadId>([^<]+)<\/UploadId>/);
   if (!match?.[1]) {
-    throw new Error('R2 CreateMultipartUpload response missing UploadId');
+    throw new Error('S3 CreateMultipartUpload response missing UploadId');
   }
   return match[1];
 }
 
 export async function presignUploadPart(
-  config: R2Config,
+  config: S3Config,
   key: string,
   uploadId: string,
   partNumber: number,
   expiresSec = 3600,
 ): Promise<string> {
-  return await buildPresignedR2Url({
+  return await buildPresignedS3Url({
     config,
     method: 'PUT',
     key,
@@ -276,11 +303,11 @@ export async function presignUploadPart(
 }
 
 export async function presignPutObject(
-  config: R2Config,
+  config: S3Config,
   key: string,
   expiresSec = 3600,
 ): Promise<string> {
-  return await buildPresignedR2Url({
+  return await buildPresignedS3Url({
     config,
     method: 'PUT',
     key,
@@ -289,7 +316,7 @@ export async function presignPutObject(
 }
 
 export async function completeMultipartUpload(
-  config: R2Config,
+  config: S3Config,
   key: string,
   uploadId: string,
   parts: CompletedPart[],
@@ -305,7 +332,7 @@ export async function completeMultipartUpload(
       .join('') +
     '</CompleteMultipartUpload>';
 
-  const res = await signedR2Fetch({
+  const res = await signedS3Fetch({
     config,
     method: 'POST',
     key,
@@ -314,32 +341,82 @@ export async function completeMultipartUpload(
     body,
   });
   if (!res.ok) {
-    throw new Error(`R2 CompleteMultipartUpload failed (${res.status}): ${await res.text()}`);
+    throw new Error(`S3 CompleteMultipartUpload failed (${res.status}): ${await res.text()}`);
   }
 }
 
 export async function abortMultipartUpload(
-  config: R2Config,
+  config: S3Config,
   key: string,
   uploadId: string,
 ): Promise<void> {
-  const res = await signedR2Fetch({
+  const res = await signedS3Fetch({
     config,
     method: 'DELETE',
     key,
     queryParams: { uploadId },
   });
   if (!res.ok && res.status !== 404) {
-    throw new Error(`R2 AbortMultipartUpload failed (${res.status}): ${await res.text()}`);
+    throw new Error(`S3 AbortMultipartUpload failed (${res.status}): ${await res.text()}`);
   }
 }
 
+function decodeXmlEntities(text: string): string {
+  return text
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+}
+
+export async function abortStaleMultipartUploads(
+  config: S3Config,
+  maxAgeDays = 7,
+): Promise<number> {
+  const res = await signedS3Fetch({
+    config,
+    method: 'GET',
+    key: '',
+    queryParams: { uploads: '' },
+  });
+  if (!res.ok) return 0;
+
+  const xml = await res.text();
+  const cutoffMs = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;
+  let aborted = 0;
+
+  const uploadBlocks = xml.match(/<Upload>[\s\S]*?<\/Upload>/g) ?? [];
+  for (const block of uploadBlocks) {
+    const keyMatch = block.match(/<Key>([^<]+)<\/Key>/);
+    const idMatch = block.match(/<UploadId>([^<]+)<\/UploadId>/);
+    const initMatch = block.match(/<Initiated>([^<]+)<\/Initiated>/);
+    if (!keyMatch?.[1] || !idMatch?.[1] || !initMatch?.[1]) continue;
+
+    const initiatedMs = new Date(initMatch[1]).getTime();
+    if (Number.isFinite(initiatedMs) && initiatedMs < cutoffMs) {
+      try {
+        await abortMultipartUpload(
+          config,
+          decodeXmlEntities(keyMatch[1]),
+          decodeXmlEntities(idMatch[1]),
+        );
+        aborted += 1;
+      } catch {
+        // Continue draining other stale uploads
+      }
+    }
+  }
+
+  return aborted;
+}
+
 export async function presignGetObject(
-  config: R2Config,
+  config: S3Config,
   key: string,
   expiresSec = 3600,
 ): Promise<string> {
-  return await buildPresignedR2Url({
+  return await buildPresignedS3Url({
     config,
     method: 'GET',
     key,
@@ -348,11 +425,11 @@ export async function presignGetObject(
 }
 
 export async function copyObject(
-  config: R2Config,
+  config: S3Config,
   srcKey: string,
   destKey: string,
 ): Promise<void> {
-  const res = await signedR2Fetch({
+  const res = await signedS3Fetch({
     config,
     method: 'PUT',
     key: destKey,
@@ -361,17 +438,17 @@ export async function copyObject(
     },
   });
   if (!res.ok) {
-    throw new Error(`R2 CopyObject failed (${res.status}): ${await res.text()}`);
+    throw new Error(`S3 CopyObject failed (${res.status}): ${await res.text()}`);
   }
 }
 
-export async function deleteObject(config: R2Config, key: string): Promise<void> {
-  const res = await signedR2Fetch({
+export async function deleteObject(config: S3Config, key: string): Promise<void> {
+  const res = await signedS3Fetch({
     config,
     method: 'DELETE',
     key,
   });
   if (!res.ok && res.status !== 404) {
-    throw new Error(`R2 DeleteObject failed (${res.status}): ${await res.text()}`);
+    throw new Error(`S3 DeleteObject failed (${res.status}): ${await res.text()}`);
   }
 }

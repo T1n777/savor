@@ -1,10 +1,10 @@
 import { corsHeaders, errorResponse, jsonResponse } from '../_shared/cors.ts';
 import {
   createMultipartUpload,
-  loadR2Config,
+  loadS3Config,
   presignPutObject,
   presignUploadPart,
-} from '../_shared/r2.ts';
+} from '../_shared/s3.ts';
 import { createAdminClient, getEnv, requireUser } from '../_shared/supabase.ts';
 
 const PART_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB per part (supports multi-GB videos)
@@ -79,14 +79,14 @@ Deno.serve(async (req) => {
       return errorResponse(`Failed to record media item: ${insertErr.message}`, 500);
     }
 
-    const r2 = loadR2Config(getEnv);
+    const s3 = loadS3Config(getEnv);
     const thumbUploadUrl = thumbKey
-      ? await presignPutObject(r2, thumbKey, URL_TTL_SEC)
+      ? await presignPutObject(s3, thumbKey, URL_TTL_SEC)
       : null;
 
     const useMultipart = body.sizeBytes > PART_SIZE_BYTES || body.mediaType === 'video';
     if (!useMultipart) {
-      const uploadUrl = await presignPutObject(r2, objectKey, URL_TTL_SEC);
+      const uploadUrl = await presignPutObject(s3, objectKey, URL_TTL_SEC);
       return jsonResponse({
         mediaId,
         objectKey,
@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
 
     const partCount = Math.max(1, Math.ceil(body.sizeBytes / PART_SIZE_BYTES));
     const uploadId = await createMultipartUpload(
-      r2,
+      s3,
       objectKey,
       body.contentType || (body.mediaType === 'video' ? 'video/mp4' : 'image/jpeg'),
     );
@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
         const partNumber = idx + 1;
         return {
           partNumber,
-          url: await presignUploadPart(r2, objectKey, uploadId, partNumber, URL_TTL_SEC),
+          url: await presignUploadPart(s3, objectKey, uploadId, partNumber, URL_TTL_SEC),
         };
       }),
     );

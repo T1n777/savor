@@ -2,9 +2,9 @@ import { corsHeaders, errorResponse, jsonResponse } from '../_shared/cors.ts';
 import {
   abortMultipartUpload,
   completeMultipartUpload,
-  loadR2Config,
+  loadS3Config,
   type CompletedPart,
-} from '../_shared/r2.ts';
+} from '../_shared/s3.ts';
 import { createAdminClient, getEnv, requireUser } from '../_shared/supabase.ts';
 
 interface CompleteUploadBody {
@@ -48,11 +48,11 @@ Deno.serve(async (req) => {
       return errorResponse('You do not have permission to finalize this media', 403);
     }
 
-    const r2 = loadR2Config(getEnv);
+    const s3 = loadS3Config(getEnv);
 
     if (body.action === 'abort') {
       if (body.uploadId) {
-        await abortMultipartUpload(r2, media.object_key, body.uploadId);
+        await abortMultipartUpload(s3, media.object_key, body.uploadId);
       }
       await admin
         .from('recipe_media')
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
       if (!body.parts || body.parts.length === 0) {
         return errorResponse('parts array is required for multipart completion');
       }
-      await completeMultipartUpload(r2, media.object_key, body.uploadId, body.parts);
+      await completeMultipartUpload(s3, media.object_key, body.uploadId, body.parts);
     }
 
     const { error: updateErr } = await admin

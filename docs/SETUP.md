@@ -1,13 +1,13 @@
 # Family Recipes — Setup & Release Guide
 
-This guide takes the repository from local code to an installable Android APK connected to Supabase, Cloudflare R2, Google Sign-In, and Expo Push (FCM V1).
+This guide takes the repository from local code to an installable Android APK connected to Supabase, self-hosted **Garage** on `tinapple-server` (Tailscale Funnel), Google Sign-In, and Expo Push (FCM V1).
 
 ## 1. Prerequisites
 
 - Node.js 20+ (this repo uses `npm`)
 - Expo account (free) for EAS cloud APK builds & OTA updates
 - Supabase account (free tier)
-- Cloudflare account (R2 free tier: 10 GB storage, $0 egress)
+- `tinapple-server` running **Garage v2.6.0** + **Tailscale Funnel** on port `10000` *(already provisioned — see §3)*
 - Google Cloud project (for Google OAuth)
 - Firebase project (free, used **only** for Android push notifications via FCM V1)
 
@@ -23,16 +23,12 @@ This guide takes the repository from local code to an installable Android APK co
 3. Configure **Supabase Auth → Providers → Google**:
    - Enable Google provider.
    - Paste your **Web OAuth Client ID** and **Client Secret**.
-   - Keep **Skip nonce check** aligned with `@react-native-google-signin/google-signin` ID token flow (enable if needed for your Google client configuration).
-4. Set Edge Function secrets (never put these in `.env` or the app):
+4. Load the Garage S3 credentials from `tinapple-server` (or local gitignored `.env.garage.local`) and set Supabase Edge Function secrets:
    ```bash
-   npx supabase secrets set \
-     R2_ACCOUNT_ID=your_cf_account_id \
-     R2_ACCESS_KEY_ID=your_r2_access_key \
-     R2_SECRET_ACCESS_KEY=your_r2_secret_key \
-     R2_BUCKET_NAME=family-recipes-media \
-     WEBHOOK_SECRET=$(openssl rand -hex 24)
+   npx supabase secrets set --env-file .env.garage.local
+   npx supabase secrets set WEBHOOK_SECRET=$(openssl rand -hex 24)
    ```
+   *(If setting manually, retrieve values via `ssh tinarchy 'sudo cat /etc/garage-family-recipes.env'` — keys are `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`.)*
 5. Deploy all 5 Edge Functions:
    ```bash
    npx supabase functions deploy media-upload-start
@@ -48,15 +44,27 @@ This guide takes the repository from local code to an installable Android APK co
      - Target: `https://YOUR_PROJECT_REF.supabase.co/functions/v1/notify-members`
      - HTTP Header: `x-webhook-secret: <same WEBHOOK_SECRET>`
 7. Enable **Realtime** for `recipes`, `recipe_sections`, `recipe_tags`, `recipe_media`, `groups`, `group_members`, `group_hidden_recipes` under **Database → Publications → supabase_realtime**.
-8. Schedule `media-gc` weekly (e.g. via Supabase `pg_cron` or a GitHub Action calling `POST /functions/v1/media-gc` with `x-webhook-secret`).
+8. Schedule `media-gc` weekly (e.g. via Supabase `pg_cron` or a GitHub Action calling `POST /functions/v1/media-gc` with `x-webhook-secret`). It aborts incomplete multipart uploads older than 7 days and deletes unreferenced objects from Garage.
 
-## 3. Cloudflare R2 Bucket Setup
+## 3. Self-Hosted Garage Media Storage (`tinapple-server`)
 
-1. Create a **private** R2 bucket named `family-recipes-media`.
-2. Add a **Lifecycle Rule** to abort incomplete multipart uploads after **7 days**.
-3. Create an **R2 API Token** with `Object Read & Write` scoped only to `family-recipes-media`.
-4. Copy Account ID, Access Key ID, and Secret Access Key into `supabase secrets set` above.
-5. Do **not** make the bucket public; the `media-url` Edge Function enforces Postgres RLS (`can_view_recipe_id`) and issues 1-hour signed streaming URLs.
+Garage is installed and active on `tinapple-server` (`ssh tinarchy`):
+
+- **Binary & Service:** `/usr/local/bin/garage` (`v2.6.0` static musl binary), managed by `garage.service` (`User=garage`).
+- **Config & Data:** `/etc/garage.toml` (SQLite metadata in `/var/lib/garage/meta`, object blocks in `/var/lib/garage/data`, 60 GB layout quota assigned on NVMe).
+- **Internal Bindings:** `127.0.0.1:3900` (S3 API), `127.0.0.1:3901` (RPC), `127.0.0.1:3903` (Admin).
+- **HTTPS Endpoint:** `https://tinapple-server.tail3dee69.ts.net:10000` via **Tailscale Funnel** (`tailscale funnel --bg --https=10000 http://127.0.0.1:3900`).
+  - Devices on your Tailnet connect directly over WireGuard.
+  - Supabase Cloud Edge Functions and family/friends' phones (without needing Tailscale installed) connect over Let's Encrypt TLS on `:10000`.
+  - Bucket `family-recipes-media` is **100% private** (`Website access: false`): anonymous requests receive `403 AccessDenied`, and only 1-hour AWS SigV4 presigned URLs issued after Postgres RLS (`can_view_recipe_id`) succeed.
+- **Useful Server Commands (`ssh tinarchy`):**
+  ```bash
+  sudo systemctl status garage.service
+  sudo garage -c /etc/garage.toml status
+  sudo garage -c /etc/garage.toml bucket info family-recipes-media
+  sudo tailscale funnel status
+  sudo cat /etc/garage-family-recipes.env
+  ```
 
 ## 4. Google OAuth (for Sideloaded Android APK)
 
@@ -111,6 +119,6 @@ Add these secrets in GitHub repo **Settings → Secrets and variables → Action
 
 Before handing the APK to Mom:
 - [ ] Sign in with Google on an installed Android APK.
-- [ ] Upload a long video (10+ min / 1 GB) over Wi-Fi, kill the app mid-upload, reopen, and verify it resumes from the last completed 10 MB chunk without re-uploading completed parts.
+- [ ] Upload a long video (10+ min / 1 GB) over Wi-Fi to `tinapple-server`, kill the app mid-upload, reopen, and verify it resumes from the last completed 10 MB chunk without re-uploading completed parts.
 - [ ] Measure 720p compression time on Mom's phone and confirm she prefers the default `720p Compressed` toggle (or switch her to `Original Quality` in Settings).
 - [ ] Create a **Veg Friends** group (`diet_limit: veg`) and confirm Egg / Non-Veg recipes never appear or return media URLs for friends.

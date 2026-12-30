@@ -1,5 +1,9 @@
 import { corsHeaders, errorResponse, jsonResponse } from '../_shared/cors.ts';
-import { deleteObject, loadR2Config } from '../_shared/r2.ts';
+import {
+  abortStaleMultipartUploads,
+  deleteObject,
+  loadS3Config,
+} from '../_shared/s3.ts';
 import { createAdminClient, getEnv } from '../_shared/supabase.ts';
 
 const STALE_UPLOAD_DAYS = 7;
@@ -21,10 +25,13 @@ Deno.serve(async (req) => {
     }
 
     const admin = createAdminClient();
-    const r2 = loadR2Config(getEnv);
+    const s3 = loadS3Config(getEnv);
 
-    // 1. Delete recipe_media rows stuck in 'uploading' for > 7 days.
-    //    The BEFORE DELETE trigger queues their R2 keys into media_delete_queue.
+    // 1. Abort unfinished S3 multipart uploads in Garage older than 7 days.
+    const multipartAborted = await abortStaleMultipartUploads(s3, STALE_UPLOAD_DAYS);
+
+    // 2. Delete recipe_media rows stuck in 'uploading' for > 7 days.
+    //    The AFTER DELETE trigger queues unreferenced keys into media_delete_queue.
     const cutoffIso = new Date(
       Date.now() - STALE_UPLOAD_DAYS * 24 * 60 * 60 * 1000,
     ).toISOString();
@@ -36,7 +43,7 @@ Deno.serve(async (req) => {
       .lt('created_at', cutoffIso)
       .select('id');
 
-    // 2. Drain media_delete_queue in batches.
+    // 3. Drain media_delete_queue in batches.
     const { data: queued, error: queueErr } = await admin
       .from('media_delete_queue')
       .select('id, object_key')
@@ -52,7 +59,7 @@ Deno.serve(async (req) => {
 
     for (const item of queued ?? []) {
       try {
-        await deleteObject(r2, item.object_key);
+        await deleteObject(s3, item.object_key);
         deletedIds.push(item.id);
       } catch {
         failedKeys.push(item.object_key);
@@ -64,6 +71,7 @@ Deno.serve(async (req) => {
     }
 
     return jsonResponse({
+      multipartAborted,
       staleRowsRemoved: staleRows?.length ?? 0,
       objectsDeleted: deletedIds.length,
       objectsFailed: failedKeys.length,
