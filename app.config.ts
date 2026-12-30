@@ -11,9 +11,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'portrait',
   scheme: 'savor',
   userInterfaceStyle: 'automatic',
+  icon: './assets/icon.png',
   android: {
     package: 'com.t1n777.savor',
     versionCode: 1,
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon.png',
+      monochromeImage: './assets/monochrome-icon.png',
+      backgroundColor: '#C75C32',
+    },
     permissions: [
       'CAMERA',
       'READ_MEDIA_IMAGES',

@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/authContext';
 import { isGoogleCancelError, signInWithGoogle } from '@/services/authService';
@@ -37,7 +38,11 @@ export default function SignInScreen() {
     <View style={styles.container}>
       <M3HeroCard style={styles.heroCard}>
         <View style={styles.iconSquircle}>
-          <Ionicons name="restaurant" size={32} color="#FFFFFF" />
+          <Image
+            source={require('../../assets/logo-mark.png')}
+            style={styles.logoMark}
+            contentFit="contain"
+          />
         </View>
         <View style={{ gap: 6 }}>
           <Text style={styles.eyebrow}>FAMILY COOKBOOK</Text>
@@ -95,12 +100,17 @@ const makeStyles = (colors: ThemeColors) =>
       gap: 20,
     },
     iconSquircle: {
-      width: 64,
-      height: 64,
+      width: 68,
+      height: 68,
       borderRadius: 22,
-      backgroundColor: '#141418',
+      backgroundColor: '#C75C32',
       alignItems: 'center',
       justifyContent: 'center',
+      padding: 12,
+    },
+    logoMark: {
+      width: 44,
+      height: 44,
     },
     eyebrow: {
       fontSize: 11,
