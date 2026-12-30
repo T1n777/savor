@@ -286,7 +286,7 @@ export default function GroupsScreen() {
             <Ionicons name="people-outline" size={42} color={colors.textMuted} />
             <Text style={styles.emptyTitle}>No groups yet</Text>
             <Text style={styles.emptyText}>
-              Create a Family group to share all recipes, or a Veg Friends group with a Veg-only limit.
+              Create a group to share recipes with family and friends, with custom diet and category controls.
             </Text>
           </View>
         }

@@ -34,7 +34,7 @@ export default function NewGroupScreen() {
 
   async function handleCreate() {
     if (!name.trim()) {
-      Alert.alert('Name required', 'Enter a name such as "Family" or "Veg Friends".');
+      Alert.alert('Name required', 'Enter a name for your group.');
       return;
     }
     setSaving(true);
@@ -59,7 +59,7 @@ export default function NewGroupScreen() {
         <Text style={styles.label}>Group Name</Text>
         <TextInput
           style={styles.input}
-          placeholder="e.g. Family, Veg Friends"
+          placeholder="e.g. Family, Close Friends, Weekend Bakers"
           placeholderTextColor={colors.textMuted}
           value={name}
           onChangeText={setName}
