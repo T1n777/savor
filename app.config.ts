@@ -39,6 +39,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-video',
     'expo-notifications',
     '@react-native-google-signin/google-signin',
+    './plugins/withWorkletsStableApiTarget',
   ],
   runtimeVersion: {
     policy: 'appVersion',
