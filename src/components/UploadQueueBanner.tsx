@@ -1,5 +1,6 @@
 import React, { useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
 import { uploadQueue, type UploadJob } from '@/services/uploadQueue';
@@ -11,6 +12,7 @@ function KeepAwakeActive() {
 }
 
 export function UploadQueueBanner() {
+  const insets = useSafeAreaInsets();
   const jobs = useSyncExternalStore(
     uploadQueue.subscribe,
     uploadQueue.getSnapshot,
@@ -30,7 +32,13 @@ export function UploadQueueBanner() {
   const pct = Math.round(current.progress * 100);
 
   return (
-    <View style={[styles.banner, failedJobs.length > 0 && activeJobs.length === 0 && styles.errorBanner]}>
+    <View
+      style={[
+        styles.banner,
+        { paddingTop: Math.max(9, insets.top + 6) },
+        failedJobs.length > 0 && activeJobs.length === 0 && styles.errorBanner,
+      ]}
+    >
       {activeJobs.length > 0 ? <KeepAwakeActive /> : null}
       <Ionicons
         name={activeJobs.length > 0 ? 'cloud-upload-outline' : 'warning-outline'}

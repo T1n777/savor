@@ -91,7 +91,11 @@ export default function JoinGroupScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.card}>
         <Text style={styles.eyebrow}>YOU&apos;RE INVITED TO</Text>
         <Text style={styles.groupName}>{preview.group_name}</Text>

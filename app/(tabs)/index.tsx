@@ -208,7 +208,7 @@ export default function LibraryScreen() {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={{ maxHeight: 40 }}
+        style={{ flexGrow: 0 }}
         contentContainerStyle={styles.filterRow}
       >
         {ALL_DIETS.map((d) => {

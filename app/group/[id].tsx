@@ -187,7 +187,11 @@ export default function GroupDetailScreen() {
   return (
     <>
       <Stack.Screen options={{ title: group.name }} />
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         {/* My Sharing Settings */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>My Sharing in {group.name}</Text>

@@ -109,7 +109,7 @@ export default function SettingsScreen() {
 
         <Text style={styles.rowTitle}>Video upload quality</Text>
         <Text style={styles.muted}>
-          720p shrinks long cooking videos to ~15 MB/min so they upload faster and stay in the free 10 GB tier longer.
+          720p shrinks long cooking videos to ~15 MB/min so they upload faster and use less server storage.
         </Text>
         <View style={styles.qualityRow}>
           <Pressable

@@ -260,12 +260,13 @@ export const RecipeEditorFormSchema = z.object({
 
 export type RecipeEditorFormValues = z.infer<typeof RecipeEditorFormSchema>;
 
-export function makeLocalId(prefix = 'sec'): string {
+export function makeLocalId(_prefix = 'sec'): string {
   if (typeof globalThis.crypto?.randomUUID === 'function') {
     return globalThis.crypto.randomUUID();
   }
   const hex = () => Math.floor(Math.random() * 0xffff).toString(16).padStart(4, '0');
-  return `${prefix}-${hex()}${hex()}-${hex()}-4${hex().slice(1)}-8${hex().slice(1)}-${hex()}${hex()}${hex()}`;
+  const variant = ((8 + Math.floor(Math.random() * 4)) & 0xf).toString(16);
+  return `${hex()}${hex()}-${hex()}-4${hex().slice(1)}-${variant}${hex().slice(1)}-${hex()}${hex()}${hex()}`;
 }
 
 export function createDefaultSections(): RecipeSection[] {

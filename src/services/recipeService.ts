@@ -282,6 +282,8 @@ export async function fetchRecipeDetail(
   };
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function saveRecipe(
   input: SaveRecipeInput,
   options: {
@@ -289,7 +291,10 @@ export async function saveRecipe(
     expectedVersion?: number | null;
   },
 ): Promise<{ id: string; version: number; updated_at: string }> {
-  const cleanedSections = sanitizeSectionsForSave(input.sections);
+  const cleanedSections = sanitizeSectionsForSave(input.sections).map((s) => ({
+    ...s,
+    id: UUID_RE.test(s.id) ? s.id : undefined,
+  }));
 
   const payload: Record<string, unknown> = {
     title: input.title.trim(),

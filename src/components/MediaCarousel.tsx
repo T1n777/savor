@@ -33,6 +33,7 @@ function VideoSlide({
 }) {
   const player = useVideoPlayer(uri, (p) => {
     p.loop = false;
+    p.play();
   });
 
   return (

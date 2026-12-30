@@ -38,7 +38,7 @@ export default function SignInScreen() {
         </View>
         <Text style={styles.title}>Savor</Text>
         <Text style={styles.subtitle}>
-          Keep Mom&apos;s recipes, photos, and videos in one place — and share the right dishes with Family and Friends instantly.
+          Sign in with Google to access and sync your recipes.
         </Text>
       </View>
 

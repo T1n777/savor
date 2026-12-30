@@ -350,7 +350,11 @@ export default function RecipeEditorScreen() {
   return (
     <>
       <Stack.Screen options={{ title: isNew ? 'New Recipe' : 'Edit Recipe' }} />
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
         {conflict ? (
           <View style={styles.conflictBanner}>
             <Text style={styles.conflictText}>

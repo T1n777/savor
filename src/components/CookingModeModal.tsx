@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
+import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import type {
   IngredientItem,
@@ -74,6 +75,7 @@ function CookingModeContent({
 
   return (
     <View style={styles.container}>
+      <StatusBar style="light" />
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={styles.eyebrow}>COOKING MODE · SCREEN STAYS AWAKE</Text>

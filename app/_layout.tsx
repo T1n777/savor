@@ -11,6 +11,10 @@ import { useForegroundSync, useRealtimeSync } from '@/services/syncService';
 import { UploadQueueBanner } from '@/components/UploadQueueBanner';
 import { colors } from '@/lib/theme';
 
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
+
 function RootNavigator() {
   const { session, loading } = useAuth();
   const segments = useSegments();
