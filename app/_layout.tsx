@@ -77,20 +77,18 @@ function RootNavigator() {
       <UploadQueueBanner />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colors.surface },
-          headerTintColor: colors.text,
-          headerTitleStyle: { fontWeight: '800' },
+          headerShown: false,
           contentStyle: { backgroundColor: colors.bg },
         }}
       >
-        <Stack.Screen name="(auth)/sign-in" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="recipe/[id]" options={{ title: 'Recipe' }} />
-        <Stack.Screen name="recipe/edit/[id]" options={{ title: 'Edit Recipe' }} />
-        <Stack.Screen name="recipe/history/[id]" options={{ title: 'Revision History' }} />
-        <Stack.Screen name="group/new" options={{ title: 'Create Group' }} />
-        <Stack.Screen name="group/[id]" options={{ title: 'Group' }} />
-        <Stack.Screen name="join/[code]" options={{ title: 'Join Group' }} />
+        <Stack.Screen name="(auth)/sign-in" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="recipe/[id]" />
+        <Stack.Screen name="recipe/edit/[id]" />
+        <Stack.Screen name="recipe/history/[id]" />
+        <Stack.Screen name="group/new" />
+        <Stack.Screen name="group/[id]" />
+        <Stack.Screen name="join/[code]" />
       </Stack>
     </View>
   );

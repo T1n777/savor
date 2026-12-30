@@ -34,62 +34,67 @@ export function UploadQueueBanner() {
   const pct = Math.round(current.progress * 100);
 
   return (
-    <View
-      style={[
-        styles.banner,
-        { paddingTop: Math.max(9, insets.top + 6) },
-        failedJobs.length > 0 && activeJobs.length === 0 && styles.errorBanner,
-      ]}
-    >
-      {activeJobs.length > 0 ? <KeepAwakeActive /> : null}
-      <Ionicons
-        name={activeJobs.length > 0 ? 'cloud-upload-outline' : 'warning-outline'}
-        size={18}
-        color={activeJobs.length > 0 ? colors.info : colors.danger}
-      />
-      <View style={styles.textWrap}>
-        <Text style={styles.title} numberOfLines={1}>
-          {activeJobs.length > 0
-            ? current.status === 'preparing'
-              ? `Preparing ${current.fileName}…`
-              : `Uploading ${current.fileName} (${pct}%)`
-            : `Upload paused: ${current.fileName}`}
-        </Text>
-        {activeJobs.length > 0 ? (
-          <View style={styles.track}>
-            <View style={[styles.fill, { width: `${Math.max(4, pct)}%` }]} />
-          </View>
-        ) : (
-          <Text style={styles.sub} numberOfLines={1}>
-            {current.error || 'Tap retry to resume from last chunk'}
+    <View style={[styles.outer, { paddingTop: Math.max(8, insets.top + 6) }]}>
+      <View
+        style={[
+          styles.pill,
+          failedJobs.length > 0 && activeJobs.length === 0 && styles.errorPill,
+        ]}
+      >
+        {activeJobs.length > 0 ? <KeepAwakeActive /> : null}
+        <Ionicons
+          name={activeJobs.length > 0 ? 'cloud-upload-outline' : 'warning-outline'}
+          size={18}
+          color={activeJobs.length > 0 ? colors.info : colors.danger}
+        />
+        <View style={styles.textWrap}>
+          <Text style={styles.title} numberOfLines={1}>
+            {activeJobs.length > 0
+              ? current.status === 'preparing'
+                ? `Preparing ${current.fileName}…`
+                : `Uploading ${current.fileName} · ${pct}%`
+              : `Upload paused: ${current.fileName}`}
           </Text>
-        )}
+          {activeJobs.length > 0 ? (
+            <View style={styles.track}>
+              <View style={[styles.fill, { width: `${Math.max(4, pct)}%` }]} />
+            </View>
+          ) : (
+            <Text style={styles.sub} numberOfLines={1}>
+              {current.error || 'Tap retry to resume from last chunk'}
+            </Text>
+          )}
+        </View>
+        {activeJobs.length === 0 && failedJobs.length > 0 ? (
+          <Pressable
+            style={styles.retryBtn}
+            onPress={() => uploadQueue.retryJob(current.id)}
+          >
+            <Text style={styles.retryText}>Retry</Text>
+          </Pressable>
+        ) : null}
       </View>
-      {activeJobs.length === 0 && failedJobs.length > 0 ? (
-        <Pressable
-          style={styles.retryBtn}
-          onPress={() => uploadQueue.retryJob(current.id)}
-        >
-          <Text style={styles.retryText}>Retry</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    banner: {
+    outer: {
+      paddingHorizontal: 16,
+      paddingBottom: 4,
+      backgroundColor: colors.bg,
+    },
+    pill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      backgroundColor: colors.infoSoft,
-      paddingHorizontal: 14,
-      paddingVertical: 9,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 16,
+      paddingVertical: 11,
+      borderRadius: 999,
     },
-    errorBanner: {
+    errorPill: {
       backgroundColor: colors.dangerSoft,
     },
     textWrap: {
@@ -102,28 +107,28 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.text,
     },
     sub: {
-      fontSize: 12,
+      fontSize: 11,
       color: colors.danger,
     },
     track: {
       height: 4,
       borderRadius: 2,
-      backgroundColor: 'rgba(128,128,128,0.25)',
+      backgroundColor: colors.surfaceAlt,
       overflow: 'hidden',
     },
     fill: {
       height: 4,
-      backgroundColor: colors.info,
+      backgroundColor: colors.primary,
     },
     retryBtn: {
-      backgroundColor: colors.danger,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: 8,
+      backgroundColor: colors.dangerContainer,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+      borderRadius: 999,
     },
     retryText: {
-      color: '#FFFFFF',
+      color: colors.onDangerContainer,
       fontSize: 12,
-      fontWeight: '700',
+      fontWeight: '800',
     },
   });

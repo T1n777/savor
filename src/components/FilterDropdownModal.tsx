@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { M3SheetHandle } from '@/components/M3Primitives';
 import type {
   CategoryFilterItem,
   LibraryScope,
@@ -77,19 +78,21 @@ export function FilterDropdownModal({
     >
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
+          <M3SheetHandle />
           <View style={styles.header}>
-            <View style={styles.headerTitleRow}>
-              <Ionicons name="options-outline" size={20} color={colors.primary} />
-              <Text style={styles.title}>Filter Recipes</Text>
-            </View>
+            <Text style={styles.title}>Filter</Text>
             <View style={styles.headerActions}>
               {activeCount > 0 ? (
-                <Pressable onPress={onClearAll} hitSlop={8}>
-                  <Text style={styles.resetText}>Reset all</Text>
+                <Pressable
+                  onPress={onClearAll}
+                  style={styles.resetPill}
+                  hitSlop={6}
+                >
+                  <Text style={styles.resetText}>Reset</Text>
                 </Pressable>
               ) : null}
-              <Pressable onPress={onClose} hitSlop={10}>
-                <Ionicons name="close" size={24} color={colors.text} />
+              <Pressable onPress={onClose} style={styles.closeCircle} hitSlop={8}>
+                <Ionicons name="close" size={20} color={colors.text} />
               </Pressable>
             </View>
           </View>
@@ -100,7 +103,7 @@ export function FilterDropdownModal({
           >
             {/* Diet Filter */}
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Diet</Text>
+              <Text style={styles.sectionLabel}>DIET</Text>
               <View style={styles.dietRow}>
                 {ALL_DIETS.map((d) => {
                   const active = selectedDiets.includes(d);
@@ -128,14 +131,14 @@ export function FilterDropdownModal({
             {/* Categories Filter */}
             <View style={styles.section}>
               <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionLabel}>Categories</Text>
+                <Text style={styles.sectionLabel}>CATEGORIES</Text>
                 {selectedTags.length > 1 ? (
                   <Pressable
                     onPress={onToggleMatchMode}
                     style={styles.matchModeBtn}
                   >
                     <Text style={styles.matchModeText}>
-                      Match: {tagMatchMode === 'all' ? 'ALL selected' : 'ANY selected'}
+                      Match: {tagMatchMode === 'all' ? 'ALL' : 'ANY'}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -157,15 +160,13 @@ export function FilterDropdownModal({
                           styles.categoryChip,
                           active
                             ? {
-                                borderColor: cat.color,
                                 backgroundColor: withAlpha(
                                   cat.color,
-                                  isDark ? '40' : '22',
+                                  isDark ? '48' : '2A',
                                 ),
                               }
                             : {
-                                borderColor: colors.border,
-                                backgroundColor: colors.bg,
+                                backgroundColor: colors.surfaceAlt,
                               },
                         ]}
                       >
@@ -187,9 +188,9 @@ export function FilterDropdownModal({
                         </Text>
                         {active ? (
                           <Ionicons
-                            name="checkmark-circle"
+                            name="checkmark"
                             size={15}
-                            color={colors.primary}
+                            color={colors.text}
                           />
                         ) : null}
                       </Pressable>
@@ -202,7 +203,7 @@ export function FilterDropdownModal({
             {/* Shared Group Filter */}
             {scope === 'shared' && groups.length > 0 ? (
               <View style={styles.section}>
-                <Text style={styles.sectionLabel}>Group</Text>
+                <Text style={styles.sectionLabel}>GROUP</Text>
                 <View style={styles.wrapGrid}>
                   <Pressable
                     onPress={() => onSelectGroup(null)}
@@ -264,45 +265,55 @@ const makeStyles = (colors: ThemeColors) =>
     },
     sheet: {
       backgroundColor: colors.surface,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      padding: 20,
-      maxHeight: '85%',
-      gap: 14,
-      borderTopWidth: 1,
-      borderColor: colors.border,
+      borderTopLeftRadius: 30,
+      borderTopRightRadius: 30,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 24,
+      maxHeight: '86%',
+      gap: 16,
     },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
     },
-    headerTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-    },
     headerActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 14,
+      gap: 10,
     },
     title: {
-      fontSize: 19,
+      fontSize: 24,
       fontWeight: '800',
+      letterSpacing: -0.5,
       color: colors.text,
+    },
+    resetPill: {
+      paddingHorizontal: 13,
+      paddingVertical: 7,
+      borderRadius: 999,
+      backgroundColor: colors.dangerSoft,
     },
     resetText: {
       fontSize: 13,
       fontWeight: '700',
       color: colors.danger,
     },
+    closeCircle: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     scrollContent: {
-      gap: 18,
+      gap: 20,
       paddingBottom: 6,
     },
     section: {
-      gap: 8,
+      gap: 10,
     },
     sectionHeaderRow: {
       flexDirection: 'row',
@@ -310,11 +321,10 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
     },
     sectionLabel: {
-      fontSize: 13,
+      fontSize: 12,
       fontWeight: '800',
       color: colors.textMuted,
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
+      letterSpacing: 1,
     },
     dietRow: {
       flexDirection: 'row',
@@ -326,15 +336,12 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
-      paddingVertical: 10,
-      borderRadius: 12,
-      borderWidth: 1.5,
-      borderColor: colors.border,
-      backgroundColor: colors.bg,
+      paddingVertical: 12,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceAlt,
     },
     dietChipActive: {
-      borderColor: colors.primary,
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.primary,
     },
     dietEmoji: {
       fontSize: 15,
@@ -345,20 +352,19 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.text,
     },
     dietChipTextActive: {
-      color: colors.primaryDark,
+      color: colors.onPrimary,
+      fontWeight: '800',
     },
     matchModeBtn: {
-      paddingHorizontal: 10,
-      paddingVertical: 4,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
       borderRadius: 999,
-      backgroundColor: colors.infoSoft,
-      borderWidth: 1,
-      borderColor: colors.info,
+      backgroundColor: colors.surfaceAlt,
     },
     matchModeText: {
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: '700',
-      color: colors.info,
+      color: colors.text,
     },
     wrapGrid: {
       flexDirection: 'row',
@@ -369,10 +375,9 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
       borderRadius: 999,
-      borderWidth: 1.5,
     },
     colorDot: {
       width: 9,
@@ -393,16 +398,13 @@ const makeStyles = (colors: ThemeColors) =>
       paddingVertical: 6,
     },
     groupChip: {
-      paddingHorizontal: 12,
-      paddingVertical: 8,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
       borderRadius: 999,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.surfaceAlt,
     },
     groupChipActive: {
-      borderColor: colors.info,
-      backgroundColor: colors.infoSoft,
+      backgroundColor: colors.primary,
     },
     groupChipText: {
       fontSize: 13,
@@ -410,16 +412,16 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.text,
     },
     groupChipTextActive: {
-      color: colors.info,
+      color: colors.onPrimary,
     },
     doneBtn: {
       backgroundColor: colors.primary,
-      borderRadius: 14,
-      paddingVertical: 14,
+      borderRadius: 999,
+      paddingVertical: 15,
       alignItems: 'center',
     },
     doneBtnText: {
-      color: '#FFFFFF',
+      color: colors.onPrimary,
       fontSize: 15,
       fontWeight: '800',
     },

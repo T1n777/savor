@@ -23,8 +23,8 @@ export function DietSelector({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>Diet (required)</Text>
-      <View style={styles.row}>
+      <Text style={styles.label}>Diet</Text>
+      <View style={styles.track}>
         {OPTIONS.map((diet) => {
           const selected = value === diet;
           return (
@@ -61,16 +61,21 @@ export function DietSelector({
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
-      gap: 8,
+      gap: 10,
     },
     label: {
-      fontSize: 14,
+      fontSize: 13,
       fontWeight: '700',
-      color: colors.text,
+      color: colors.textMuted,
+      textTransform: 'uppercase',
+      letterSpacing: 0.7,
     },
-    row: {
+    track: {
       flexDirection: 'row',
-      gap: 8,
+      gap: 6,
+      backgroundColor: colors.surfaceLow,
+      borderRadius: 999,
+      padding: 4,
     },
     option: {
       flex: 1,
@@ -79,28 +84,25 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       gap: 6,
       paddingVertical: 11,
-      borderRadius: 12,
-      borderWidth: 1.5,
-      backgroundColor: colors.surface,
-      borderColor: colors.border,
+      borderRadius: 999,
     },
     optionSelected: {
-      backgroundColor: colors.primarySoft,
-      borderColor: colors.primary,
+      backgroundColor: colors.primary,
     },
     disabled: {
       opacity: 0.65,
     },
     emoji: {
-      fontSize: 16,
+      fontSize: 15,
     },
     optionText: {
       fontSize: 14,
       fontWeight: '700',
-      color: colors.text,
+      color: colors.textMuted,
     },
     optionTextSelected: {
-      color: colors.primaryDark,
+      color: colors.onPrimary,
+      fontWeight: '800',
     },
     error: {
       fontSize: 12,

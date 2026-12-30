@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { M3SheetHandle } from '@/components/M3Primitives';
 import {
   hexToHsl,
   hslToHex,
@@ -171,8 +172,7 @@ export function CategoryEditorForm({
           style={[
             styles.previewIconBox,
             {
-              backgroundColor: withAlpha(activeColor, isDark ? '38' : '1E'),
-              borderColor: withAlpha(activeColor, '88'),
+              backgroundColor: withAlpha(activeColor, isDark ? '3D' : '24'),
             },
           ]}
         >
@@ -182,14 +182,13 @@ export function CategoryEditorForm({
             <View style={[styles.previewDot, { backgroundColor: activeColor }]} />
           )}
         </View>
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1, gap: 5 }}>
           <Text style={styles.previewHint}>LIVE PREVIEW</Text>
           <View
             style={[
               styles.previewPill,
               {
-                borderColor: activeColor,
-                backgroundColor: withAlpha(activeColor, isDark ? '33' : '16'),
+                backgroundColor: withAlpha(activeColor, isDark ? '3D' : '22'),
               },
             ]}
           >
@@ -203,7 +202,7 @@ export function CategoryEditorForm({
 
       {/* Category Name */}
       <View style={styles.fieldGroup}>
-        <Text style={styles.fieldLabel}>Category Name</Text>
+        <Text style={styles.fieldLabel}>CATEGORY NAME</Text>
         <TextInput
           style={styles.input}
           placeholder="e.g. Breakfast, Kids, Festival"
@@ -216,7 +215,7 @@ export function CategoryEditorForm({
       {/* Emoji Picker */}
       <View style={styles.fieldGroup}>
         <View style={styles.rowBetween}>
-          <Text style={styles.fieldLabel}>Emoji (optional)</Text>
+          <Text style={styles.fieldLabel}>EMOJI (OPTIONAL)</Text>
           {cleanEmoji ? (
             <Pressable onPress={() => setEmoji('')} hitSlop={8}>
               <Text style={styles.clearLink}>Remove emoji</Text>
@@ -246,10 +245,7 @@ export function CategoryEditorForm({
                   onPress={() => setEmoji(selected ? '' : em)}
                   style={[
                     styles.emojiChip,
-                    selected && {
-                      borderColor: colors.primary,
-                      backgroundColor: colors.primarySoft,
-                    },
+                    selected && styles.emojiChipSelected,
                   ]}
                 >
                   <Text style={styles.emojiChipText}>{em}</Text>
@@ -262,7 +258,7 @@ export function CategoryEditorForm({
 
       {/* Custom Color Picker */}
       <View style={styles.fieldGroup}>
-        <Text style={styles.fieldLabel}>Custom Color</Text>
+        <Text style={styles.fieldLabel}>CUSTOM COLOR</Text>
 
         {/* Hue Spectrum Slider */}
         <Text style={styles.sliderCaption}>Hue (tap or drag across spectrum)</Text>
@@ -291,7 +287,7 @@ export function CategoryEditorForm({
               style={[
                 styles.sliderThumb,
                 {
-                  left: Math.max(2, Math.min(hueWidth - 26, hueRatio * hueWidth - 12)),
+                  left: Math.max(3, Math.min(hueWidth - 29, hueRatio * hueWidth - 13)),
                   backgroundColor: hslToHex(hue, 78, 48),
                 },
               ]}
@@ -326,7 +322,7 @@ export function CategoryEditorForm({
               style={[
                 styles.sliderThumb,
                 {
-                  left: Math.max(2, Math.min(lightWidth - 26, lightRatio * lightWidth - 12)),
+                  left: Math.max(3, Math.min(lightWidth - 29, lightRatio * lightWidth - 13)),
                   backgroundColor: activeColor,
                 },
               ]}
@@ -411,10 +407,11 @@ export function CategoryEditorModal({
     >
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
+          <M3SheetHandle />
           <View style={styles.header}>
             <Text style={styles.title}>{title}</Text>
-            <Pressable onPress={onClose} hitSlop={10}>
-              <Ionicons name="close" size={24} color={colors.text} />
+            <Pressable onPress={onClose} style={styles.closeCircle} hitSlop={8}>
+              <Ionicons name="close" size={20} color={colors.text} />
             </Pressable>
           </View>
           <CategoryEditorForm {...formProps} onCancel={onClose} />
@@ -433,48 +430,54 @@ const makeStyles = (colors: ThemeColors) =>
     },
     sheet: {
       backgroundColor: colors.surface,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      padding: 20,
-      maxHeight: '90%',
-      borderTopWidth: 1,
-      borderColor: colors.border,
+      borderTopLeftRadius: 30,
+      borderTopRightRadius: 30,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 24,
+      maxHeight: '91%',
     },
     header: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 12,
+      marginBottom: 14,
     },
     title: {
-      fontSize: 19,
+      fontSize: 24,
       fontWeight: '800',
+      letterSpacing: -0.5,
       color: colors.text,
     },
+    closeCircle: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     formScroll: {
-      gap: 14,
+      gap: 16,
       paddingBottom: 8,
     },
     previewBox: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
-      padding: 12,
-      borderRadius: 14,
-      backgroundColor: colors.bg,
-      borderWidth: 1,
-      borderColor: colors.border,
+      gap: 14,
+      padding: 14,
+      borderRadius: 22,
+      backgroundColor: colors.surfaceLow,
     },
     previewIconBox: {
-      width: 46,
-      height: 46,
-      borderRadius: 14,
-      borderWidth: 1,
+      width: 48,
+      height: 48,
+      borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
     },
     previewEmoji: {
-      fontSize: 22,
+      fontSize: 23,
     },
     previewDot: {
       width: 18,
@@ -484,7 +487,7 @@ const makeStyles = (colors: ThemeColors) =>
     previewHint: {
       fontSize: 10,
       fontWeight: '800',
-      letterSpacing: 0.8,
+      letterSpacing: 1,
       color: colors.textMuted,
     },
     previewPill: {
@@ -492,10 +495,9 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       alignSelf: 'flex-start',
       gap: 6,
-      borderWidth: 1.5,
       borderRadius: 999,
-      paddingHorizontal: 11,
-      paddingVertical: 4,
+      paddingHorizontal: 13,
+      paddingVertical: 6,
     },
     smallDot: {
       width: 8,
@@ -508,7 +510,7 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.text,
     },
     fieldGroup: {
-      gap: 6,
+      gap: 8,
     },
     rowBetween: {
       flexDirection: 'row',
@@ -516,9 +518,10 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
     },
     fieldLabel: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: colors.text,
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 1,
+      color: colors.textMuted,
     },
     clearLink: {
       fontSize: 12,
@@ -526,35 +529,31 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.danger,
     },
     input: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
+      borderRadius: 18,
+      paddingHorizontal: 16,
+      paddingVertical: 13,
       fontSize: 15,
       color: colors.text,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.surfaceLow,
     },
     emojiInputRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
+      gap: 12,
     },
     emojiInput: {
-      width: 54,
-      height: 46,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 12,
+      width: 56,
+      height: 50,
+      borderRadius: 18,
       textAlign: 'center',
       fontSize: 22,
       color: colors.text,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.surfaceLow,
     },
     helperText: {
       flex: 1,
       fontSize: 12,
-      lineHeight: 16,
+      lineHeight: 17,
       color: colors.textMuted,
     },
     emojiList: {
@@ -563,30 +562,29 @@ const makeStyles = (colors: ThemeColors) =>
       paddingVertical: 2,
     },
     emojiChip: {
-      width: 40,
-      height: 40,
-      borderRadius: 11,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.bg,
+      width: 44,
+      height: 44,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceLow,
       alignItems: 'center',
       justifyContent: 'center',
     },
+    emojiChipSelected: {
+      backgroundColor: colors.primarySoft,
+    },
     emojiChipText: {
-      fontSize: 19,
+      fontSize: 20,
     },
     sliderCaption: {
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: '600',
       color: colors.textMuted,
     },
     sliderTrack: {
-      height: 30,
-      borderRadius: 15,
+      height: 34,
+      borderRadius: 17,
       overflow: 'hidden',
       justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: colors.border,
       position: 'relative',
     },
     segmentsRow: {
@@ -595,9 +593,9 @@ const makeStyles = (colors: ThemeColors) =>
     },
     sliderThumb: {
       position: 'absolute',
-      width: 24,
-      height: 24,
-      borderRadius: 12,
+      width: 26,
+      height: 26,
+      borderRadius: 13,
       borderWidth: 3,
       borderColor: '#FFFFFF',
       elevation: 3,
@@ -609,36 +607,32 @@ const makeStyles = (colors: ThemeColors) =>
       marginTop: 4,
     },
     hexPreview: {
-      width: 34,
-      height: 34,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: colors.border,
+      width: 38,
+      height: 38,
+      borderRadius: 14,
     },
     hexInput: {
-      width: 94,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 10,
-      paddingHorizontal: 10,
-      paddingVertical: 7,
+      width: 100,
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
       fontSize: 13,
       fontWeight: '700',
       fontFamily: 'monospace',
       color: colors.text,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.surfaceLow,
     },
     presetRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 7,
+      gap: 8,
       paddingHorizontal: 2,
     },
     presetSwatch: {
-      width: 26,
-      height: 26,
-      borderRadius: 13,
-      borderWidth: 2,
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      borderWidth: 2.5,
       borderColor: 'transparent',
     },
     presetSwatchSelected: {
@@ -651,17 +645,18 @@ const makeStyles = (colors: ThemeColors) =>
     },
     actions: {
       flexDirection: 'row',
-      justifyContent: 'flex-end',
       gap: 10,
       marginTop: 4,
     },
     cancelBtn: {
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      borderRadius: 12,
-      borderWidth: 1,
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+      borderRadius: 999,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
       borderColor: colors.border,
-      backgroundColor: colors.bg,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     cancelBtnText: {
       fontSize: 14,
@@ -671,13 +666,13 @@ const makeStyles = (colors: ThemeColors) =>
     saveBtn: {
       flex: 1,
       backgroundColor: colors.primary,
-      paddingVertical: 12,
-      borderRadius: 12,
+      paddingVertical: 14,
+      borderRadius: 999,
       alignItems: 'center',
       justifyContent: 'center',
     },
     saveBtnText: {
-      color: '#FFFFFF',
+      color: colors.onPrimary,
       fontSize: 15,
       fontWeight: '800',
     },

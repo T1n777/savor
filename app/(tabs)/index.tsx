@@ -29,6 +29,7 @@ import {
 import { QUERY_KEYS, runVisibilityCheck } from '@/services/syncService';
 import { DietBadge } from '@/components/DietBadge';
 import { FilterDropdownModal } from '@/components/FilterDropdownModal';
+import { M3ScreenHeader, M3SegmentedRow } from '@/components/M3Primitives';
 import {
   SelectionActionBar,
   type SelectionAction,
@@ -39,7 +40,17 @@ import {
   type Diet,
   type RecipeSummary,
 } from '@/types/domain';
-import { useTheme, withAlpha, type ThemeColors } from '@/lib/theme';
+import {
+  getM3GroupRadius,
+  useTheme,
+  withAlpha,
+  type ThemeColors,
+} from '@/lib/theme';
+
+const SCOPE_OPTIONS: Array<{ value: LibraryScope; label: string }> = [
+  { value: 'mine', label: 'My Recipes' },
+  { value: 'shared', label: 'Shared with Me' },
+];
 
 export default function LibraryScreen() {
   const { colors, isDark } = useTheme();
@@ -143,14 +154,12 @@ export default function LibraryScreen() {
     setSelectedIds([]);
   }, []);
 
-  // Exit selection mode when switching away from My Recipes.
   useEffect(() => {
     if (scope !== 'mine' && selectionActive) {
       exitSelection();
     }
   }, [scope, selectionActive, exitSelection]);
 
-  // Allow hardware back button on Android to cleanly exit selection mode.
   useEffect(() => {
     if (!selectionActive) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -262,7 +271,6 @@ export default function LibraryScreen() {
     );
   }, [activeSelectedIds, filtered, qc, exitSelection]);
 
-  // Extensible bulk actions bar: add more multi-select actions here later.
   const selectionActions = useMemo<SelectionAction[]>(
     () => [
       {
@@ -287,15 +295,16 @@ export default function LibraryScreen() {
     }
   }
 
-  function renderCard({ item }: { item: RecipeSummary }) {
+  function renderCard({ item, index }: { item: RecipeSummary; index: number }) {
     const cover = item.cover_media_id ? signedUrls[item.cover_media_id] : undefined;
     const thumbUri = cover?.thumbUrl ?? cover?.url;
     const isSelectable = scope === 'mine';
     const isSelected = selectionActive && activeSelectedSet.has(item.id);
+    const groupRadii = getM3GroupRadius(index, filtered.length, 26, 6);
 
     return (
       <Pressable
-        style={[styles.card, isSelected && styles.cardSelected]}
+        style={[styles.card, groupRadii, isSelected && styles.cardSelected]}
         delayLongPress={260}
         onLongPress={() => {
           if (isSelectable) startSelection(item.id);
@@ -323,7 +332,7 @@ export default function LibraryScreen() {
             <View style={[styles.thumb, styles.thumbPlaceholder]}>
               <Ionicons
                 name="restaurant-outline"
-                size={26}
+                size={24}
                 color={colors.textMuted}
               />
             </View>
@@ -336,11 +345,13 @@ export default function LibraryScreen() {
                 isSelected && styles.checkBadgeSelected,
               ]}
             >
-              <Ionicons
-                name={isSelected ? 'checkmark' : 'ellipse-outline'}
-                size={isSelected ? 15 : 17}
-                color={isSelected ? '#FFFFFF' : colors.textMuted}
-              />
+              {isSelected ? (
+                <Ionicons
+                  name="checkmark"
+                  size={15}
+                  color={colors.onPrimary}
+                />
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -372,6 +383,10 @@ export default function LibraryScreen() {
                 ? ` · Copy from ${item.copied_from_author}`
                 : ''}
             </Text>
+          ) : item.description ? (
+            <Text style={styles.metaLine} numberOfLines={1}>
+              {item.description}
+            </Text>
           ) : null}
 
           {item.tags.length > 0 ? (
@@ -382,8 +397,7 @@ export default function LibraryScreen() {
                   style={[
                     styles.tagPill,
                     {
-                      borderColor: t.color,
-                      backgroundColor: withAlpha(t.color, isDark ? '33' : '16'),
+                      backgroundColor: withAlpha(t.color, isDark ? '38' : '22'),
                     },
                   ]}
                 >
@@ -407,27 +421,21 @@ export default function LibraryScreen() {
       ? groups.find((g) => g.id === selectedGroupId)?.name ?? null
       : null;
 
+  const headerSubtitle =
+    scope === 'mine'
+      ? `${filtered.length} ${filtered.length === 1 ? 'recipe' : 'recipes'} in your kitchen`
+      : `${filtered.length} shared with you`;
+
   return (
     <View style={styles.container}>
-      {/* Scope Switch */}
-      <View style={styles.segmented}>
-        <Pressable
-          style={[styles.segBtn, scope === 'mine' && styles.segActive]}
-          onPress={() => setScope('mine')}
-        >
-          <Text style={[styles.segText, scope === 'mine' && styles.segTextActive]}>
-            My Recipes
-          </Text>
-        </Pressable>
-        <Pressable
-          style={[styles.segBtn, scope === 'shared' && styles.segActive]}
-          onPress={() => setScope('shared')}
-        >
-          <Text style={[styles.segText, scope === 'shared' && styles.segTextActive]}>
-            Shared with Me
-          </Text>
-        </Pressable>
-      </View>
+      <M3ScreenHeader title="Savor" subtitle={headerSubtitle} />
+
+      <M3SegmentedRow
+        options={SCOPE_OPTIONS}
+        value={scope}
+        onChange={setScope}
+        style={styles.segmented}
+      />
 
       {selectionActive ? (
         <SelectionActionBar
@@ -440,7 +448,7 @@ export default function LibraryScreen() {
         />
       ) : (
         <>
-          {/* 75% Search Bar + 25% Filter Dropdown */}
+          {/* 75% Stadium Search Pill + 25% Stadium Filter Pill */}
           <View style={styles.searchFilterRow}>
             <View style={styles.searchWrap}>
               <Ionicons name="search-outline" size={18} color={colors.textMuted} />
@@ -478,12 +486,13 @@ export default function LibraryScreen() {
               <Ionicons
                 name="chevron-down"
                 size={15}
-                color={activeFilterCount > 0 ? colors.primaryDark : colors.textMuted}
+                color={
+                  activeFilterCount > 0 ? colors.onPrimary : colors.textMuted
+                }
               />
             </Pressable>
           </View>
 
-          {/* Active Filter Summary Strip (only shown when filters are applied) */}
           {activeFilterCount > 0 ? (
             <ScrollView
               horizontal
@@ -498,7 +507,7 @@ export default function LibraryScreen() {
                   style={styles.activeChip}
                 >
                   <Text style={styles.activeChipText}>{formatDietLabel(d)}</Text>
-                  <Ionicons name="close" size={13} color={colors.primaryDark} />
+                  <Ionicons name="close" size={13} color={colors.onPrimarySoft} />
                 </Pressable>
               ))}
               {selectedTags.map((tagName) => {
@@ -511,7 +520,7 @@ export default function LibraryScreen() {
                     style={styles.activeChip}
                   >
                     <Text style={styles.activeChipText}>{label}</Text>
-                    <Ionicons name="close" size={13} color={colors.primaryDark} />
+                    <Ionicons name="close" size={13} color={colors.onPrimarySoft} />
                   </Pressable>
                 );
               })}
@@ -521,7 +530,7 @@ export default function LibraryScreen() {
                   style={styles.activeChip}
                 >
                   <Text style={styles.activeChipText}>{activeGroupName}</Text>
-                  <Ionicons name="close" size={13} color={colors.primaryDark} />
+                  <Ionicons name="close" size={13} color={colors.onPrimarySoft} />
                 </Pressable>
               ) : null}
               <Pressable onPress={clearAllFilters} style={styles.clearChipsBtn}>
@@ -547,7 +556,9 @@ export default function LibraryScreen() {
         }
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Ionicons name="book-outline" size={40} color={colors.textMuted} />
+            <View style={styles.emptyCircle}>
+              <Ionicons name="book-outline" size={28} color={colors.textMuted} />
+            </View>
             <Text style={styles.emptyTitle}>
               {activeFilterCount > 0 || search.trim()
                 ? 'No matching recipes'
@@ -572,7 +583,7 @@ export default function LibraryScreen() {
           onPress={() => router.push('/recipe/edit/new')}
           accessibilityLabel="Create new recipe"
         >
-          <Ionicons name="add" size={28} color="#FFFFFF" />
+          <Ionicons name="add" size={28} color={colors.onPrimary} />
         </Pressable>
       ) : null}
 
@@ -606,36 +617,14 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.bg,
     },
     segmented: {
-      flexDirection: 'row',
-      marginHorizontal: 16,
-      marginTop: 12,
-      backgroundColor: colors.surfaceAlt,
-      borderRadius: 12,
-      padding: 3,
-    },
-    segBtn: {
-      flex: 1,
-      paddingVertical: 9,
-      borderRadius: 10,
-      alignItems: 'center',
-    },
-    segActive: {
-      backgroundColor: colors.surface,
-    },
-    segText: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: colors.textMuted,
-    },
-    segTextActive: {
-      color: colors.text,
-      fontWeight: '800',
+      marginHorizontal: 18,
+      marginTop: 4,
     },
     searchFilterRow: {
       flexDirection: 'row',
       alignItems: 'stretch',
       gap: 8,
-      marginHorizontal: 16,
+      marginHorizontal: 18,
       marginTop: 10,
       marginBottom: 4,
     },
@@ -644,15 +633,13 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
-      paddingHorizontal: 12,
+      paddingHorizontal: 16,
       backgroundColor: colors.surface,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: colors.border,
+      borderRadius: 999,
     },
     searchInput: {
       flex: 1,
-      paddingVertical: 10,
+      paddingVertical: 11,
       fontSize: 14,
       color: colors.text,
     },
@@ -662,15 +649,12 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 4,
-      paddingHorizontal: 8,
+      paddingHorizontal: 10,
       backgroundColor: colors.surface,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: colors.border,
+      borderRadius: 999,
     },
     filterDropdownBtnActive: {
-      backgroundColor: colors.primarySoft,
-      borderColor: colors.primary,
+      backgroundColor: colors.primary,
     },
     filterDropdownText: {
       fontSize: 13,
@@ -678,32 +662,31 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.text,
     },
     filterDropdownTextActive: {
-      color: colors.primaryDark,
+      color: colors.onPrimary,
+      fontWeight: '800',
     },
     activeFiltersRow: {
       gap: 6,
-      paddingHorizontal: 16,
+      paddingHorizontal: 18,
       paddingVertical: 6,
       alignItems: 'center',
     },
     activeChip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
+      gap: 5,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
       borderRadius: 999,
       backgroundColor: colors.primarySoft,
-      borderWidth: 1,
-      borderColor: colors.primary,
     },
     activeChipText: {
       fontSize: 12,
       fontWeight: '700',
-      color: colors.primaryDark,
+      color: colors.onPrimarySoft,
     },
     clearChipsBtn: {
-      paddingHorizontal: 8,
+      paddingHorizontal: 10,
       paddingVertical: 4,
     },
     clearChipsText: {
@@ -712,30 +695,28 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.danger,
     },
     listContent: {
-      padding: 16,
+      paddingHorizontal: 18,
       paddingTop: 10,
-      paddingBottom: 96,
-      gap: 12,
+      paddingBottom: 104,
+      gap: 3.5,
     },
     card: {
       flexDirection: 'row',
+      alignItems: 'center',
       backgroundColor: colors.surface,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      overflow: 'hidden',
+      padding: 12,
+      gap: 14,
     },
     cardSelected: {
-      borderColor: colors.primary,
-      borderWidth: 1.5,
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.surfaceAlt,
     },
     thumbWrap: {
       position: 'relative',
     },
     thumb: {
-      width: 96,
-      height: 96,
+      width: 78,
+      height: 78,
+      borderRadius: 20,
     },
     thumbPlaceholder: {
       backgroundColor: colors.surfaceAlt,
@@ -744,24 +725,22 @@ const makeStyles = (colors: ThemeColors) =>
     },
     checkBadge: {
       position: 'absolute',
-      top: 8,
-      left: 8,
+      top: 6,
+      left: 6,
       width: 24,
       height: 24,
       borderRadius: 12,
-      backgroundColor: colors.surface,
+      backgroundColor: colors.surfaceHighest,
       borderWidth: 1.5,
-      borderColor: colors.border,
+      borderColor: '#FFFFFF',
       alignItems: 'center',
       justifyContent: 'center',
     },
     checkBadgeSelected: {
       backgroundColor: colors.primary,
-      borderColor: '#FFFFFF',
     },
     cardBody: {
       flex: 1,
-      padding: 12,
       gap: 5,
       justifyContent: 'center',
     },
@@ -773,14 +752,14 @@ const makeStyles = (colors: ThemeColors) =>
     },
     cardTitle: {
       flex: 1,
-      fontSize: 16,
+      fontSize: 17,
       fontWeight: '800',
+      letterSpacing: -0.2,
       color: colors.text,
     },
     metaLine: {
-      fontSize: 12,
+      fontSize: 13,
       color: colors.textMuted,
-      fontWeight: '600',
     },
     privateNote: {
       fontSize: 12,
@@ -789,17 +768,16 @@ const makeStyles = (colors: ThemeColors) =>
     tagRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 5,
+      gap: 6,
       marginTop: 2,
     },
     tagPill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      borderWidth: 1,
       borderRadius: 999,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
     },
     tagDot: {
       width: 6,
@@ -813,12 +791,20 @@ const makeStyles = (colors: ThemeColors) =>
     },
     empty: {
       alignItems: 'center',
-      paddingVertical: 56,
+      paddingVertical: 60,
       paddingHorizontal: 28,
-      gap: 8,
+      gap: 10,
+    },
+    emptyCircle: {
+      width: 58,
+      height: 58,
+      borderRadius: 29,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     emptyTitle: {
-      fontSize: 17,
+      fontSize: 18,
       fontWeight: '800',
       color: colors.text,
     },
@@ -831,10 +817,10 @@ const makeStyles = (colors: ThemeColors) =>
     fab: {
       position: 'absolute',
       right: 20,
-      bottom: 22,
-      width: 58,
-      height: 58,
-      borderRadius: 29,
+      bottom: 20,
+      width: 62,
+      height: 62,
+      borderRadius: 20,
       backgroundColor: colors.primary,
       alignItems: 'center',
       justifyContent: 'center',

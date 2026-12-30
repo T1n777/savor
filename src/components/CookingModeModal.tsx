@@ -16,7 +16,7 @@ import type {
   StepItem,
   TextItem,
 } from '@/types/domain';
-import { useTheme, type ThemeColors } from '@/lib/theme';
+import { getM3GroupRadius, useTheme, type ThemeColors } from '@/lib/theme';
 
 interface CookingModeModalProps {
   visible: boolean;
@@ -50,7 +50,7 @@ function CookingModeContent({
   onClose: () => void;
 }) {
   useKeepAwake();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const styles = useMemo(() => makeStyles(colors), [colors]);
 
   const [checkedIngredients, setCheckedIngredients] = useState<Record<string, boolean>>({});
@@ -78,26 +78,30 @@ function CookingModeContent({
 
   return (
     <View style={styles.container}>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.eyebrow}>COOKING MODE · SCREEN STAYS AWAKE</Text>
-          <Text style={styles.title} numberOfLines={1}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <View style={styles.awakePill}>
+            <View style={styles.awakeDot} />
+            <Text style={styles.eyebrow}>COOKING MODE · SCREEN AWAKE</Text>
+          </View>
+          <Text style={styles.title} numberOfLines={2}>
             {recipe.title}
           </Text>
         </View>
         <Pressable onPress={onClose} style={styles.closeBtn}>
-          <Ionicons name="close" size={24} color="#FFFFFF" />
+          <Ionicons name="close" size={22} color={colors.text} />
         </Pressable>
       </View>
 
       {activeTimerKey ? (
-        <View style={styles.timerBanner}>
-          <Ionicons name="timer-outline" size={22} color="#2C1E16" />
+        <View style={styles.timerCard}>
+          <Ionicons name="timer-outline" size={22} color={colors.heroText} />
           <Text style={styles.timerText}>
             {secondsLeft > 0 ? formatTimer(secondsLeft) : 'Timer done!'}
           </Text>
           <Pressable
+            style={styles.stopPill}
             onPress={() => {
               setActiveTimerKey(null);
               setSecondsLeft(0);
@@ -113,8 +117,9 @@ function CookingModeContent({
           <View key={section.id} style={styles.section}>
             <Text style={styles.sectionTitle}>{section.title}</Text>
 
-            {section.kind === 'ingredients'
-              ? (section.items as IngredientItem[]).map((item, idx) => {
+            {section.kind === 'ingredients' ? (
+              <View style={styles.stackGroup}>
+                {(section.items as IngredientItem[]).map((item, idx) => {
                   const key = `${section.id}-${idx}`;
                   const checked = Boolean(checkedIngredients[key]);
                   return (
@@ -126,35 +131,62 @@ function CookingModeContent({
                           [key]: !prev[key],
                         }))
                       }
-                      style={styles.ingredientRow}
+                      style={[
+                        styles.ingredientTile,
+                        getM3GroupRadius(idx, section.items.length, 26, 6),
+                        checked && styles.ingredientTileChecked,
+                      ]}
                     >
-                      <Ionicons
-                        name={checked ? 'checkbox' : 'square-outline'}
-                        size={26}
-                        color={checked ? colors.primary : '#B29F92'}
-                      />
+                      <View
+                        style={[
+                          styles.checkCircle,
+                          checked && styles.checkCircleActive,
+                        ]}
+                      >
+                        {checked ? (
+                          <Ionicons
+                            name="checkmark"
+                            size={16}
+                            color={colors.onPrimary}
+                          />
+                        ) : null}
+                      </View>
                       <Text style={[styles.largeText, checked && styles.checkedText]}>
                         {[item.qty, item.unit, item.name].filter(Boolean).join(' ')}
                         {item.note ? ` (${item.note})` : ''}
                       </Text>
                     </Pressable>
                   );
-                })
-              : null}
+                })}
+              </View>
+            ) : null}
 
-            {section.kind === 'steps'
-              ? (section.items as StepItem[]).map((step, idx) => {
+            {section.kind === 'steps' ? (
+              <View style={styles.stackGroup}>
+                {(section.items as StepItem[]).map((step, idx) => {
                   const key = `${section.id}-${idx}`;
                   return (
-                    <View key={key} style={styles.stepCard}>
+                    <View
+                      key={key}
+                      style={[
+                        styles.stepCard,
+                        getM3GroupRadius(idx, section.items.length, 26, 6),
+                      ]}
+                    >
                       <View style={styles.stepHeader}>
-                        <Text style={styles.stepNum}>Step {idx + 1}</Text>
+                        <View style={styles.stepNumPill}>
+                          <Text style={styles.stepNum}>Step {idx + 1}</Text>
+                        </View>
                         {step.timer_sec && step.timer_sec > 0 ? (
                           <Pressable
                             style={styles.startTimerBtn}
                             onPress={() => startTimer(key, step.timer_sec!)}
                           >
-                            <Ionicons name="timer-outline" size={16} color="#FFFFFF" />
+                            <Ionicons
+                              name="timer-outline"
+                              size={15}
+                              color={colors.onPrimary}
+                            />
                             <Text style={styles.startTimerText}>
                               {formatTimer(step.timer_sec)}
                             </Text>
@@ -164,16 +196,25 @@ function CookingModeContent({
                       <Text style={styles.largeText}>{step.text}</Text>
                     </View>
                   );
-                })
-              : null}
+                })}
+              </View>
+            ) : null}
 
-            {section.kind === 'text'
-              ? (section.items as TextItem[]).map((t, idx) => (
-                  <Text key={`${section.id}-${idx}`} style={styles.largeText}>
-                    {t.text}
-                  </Text>
-                ))
-              : null}
+            {section.kind === 'text' ? (
+              <View style={styles.stackGroup}>
+                {(section.items as TextItem[]).map((t, idx) => (
+                  <View
+                    key={`${section.id}-${idx}`}
+                    style={[
+                      styles.stepCard,
+                      getM3GroupRadius(idx, section.items.length, 26, 6),
+                    ]}
+                  >
+                    <Text style={styles.largeText}>{t.text}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
           </View>
         ))}
       </ScrollView>
@@ -185,81 +226,125 @@ const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: '#1E1612',
+      backgroundColor: colors.bg,
     },
     header: {
       flexDirection: 'row',
-      alignItems: 'center',
-      paddingHorizontal: 20,
+      alignItems: 'flex-start',
+      paddingHorizontal: 18,
       paddingTop: 52,
-      paddingBottom: 16,
+      paddingBottom: 14,
       gap: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: '#3B2B23',
+    },
+    awakePill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 6,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+      borderRadius: 999,
+    },
+    awakeDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: '#4ADE80',
     },
     eyebrow: {
-      color: '#F3B49B',
-      fontSize: 11,
-      fontWeight: '700',
-      letterSpacing: 1,
+      color: colors.textMuted,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.9,
     },
     title: {
-      color: '#FFFFFF',
-      fontSize: 22,
+      color: colors.text,
+      fontSize: 28,
       fontWeight: '800',
-      marginTop: 2,
+      letterSpacing: -0.6,
+      marginTop: 4,
     },
     closeBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: '#3B2B23',
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      backgroundColor: colors.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    timerBanner: {
+    timerCard: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
-      backgroundColor: '#FDE68A',
-      paddingHorizontal: 20,
+      gap: 12,
+      marginHorizontal: 18,
+      marginBottom: 8,
+      backgroundColor: colors.heroBg,
+      borderRadius: 999,
+      paddingHorizontal: 18,
       paddingVertical: 12,
     },
     timerText: {
       flex: 1,
-      fontSize: 22,
+      fontSize: 24,
       fontWeight: '800',
-      color: '#2C1E16',
+      color: colors.heroText,
       fontVariant: ['tabular-nums'],
     },
+    stopPill: {
+      backgroundColor: colors.dangerContainer,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
+      borderRadius: 999,
+    },
     timerDismiss: {
-      fontSize: 15,
-      fontWeight: '700',
-      color: '#B91C1C',
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.onDangerContainer,
     },
     content: {
-      padding: 20,
+      padding: 18,
       gap: 24,
       paddingBottom: 60,
     },
     section: {
-      gap: 12,
+      gap: 10,
     },
     sectionTitle: {
-      color: '#F3B49B',
-      fontSize: 20,
+      color: colors.text,
+      fontSize: 22,
       fontWeight: '800',
+      letterSpacing: -0.4,
+      paddingHorizontal: 4,
     },
-    ingredientRow: {
+    stackGroup: {
+      gap: 3.5,
+    },
+    ingredientTile: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
-      paddingVertical: 6,
+      gap: 14,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+    },
+    ingredientTileChecked: {
+      backgroundColor: colors.surfaceLow,
+    },
+    checkCircle: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkCircleActive: {
+      backgroundColor: colors.primary,
     },
     stepCard: {
-      backgroundColor: '#2B201A',
-      borderRadius: 14,
-      padding: 16,
+      backgroundColor: colors.surface,
+      padding: 18,
       gap: 10,
     },
     stepHeader: {
@@ -267,9 +352,15 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'space-between',
     },
+    stepNumPill: {
+      backgroundColor: colors.surfaceAlt,
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+      borderRadius: 999,
+    },
     stepNum: {
-      color: '#F3B49B',
-      fontSize: 15,
+      color: colors.text,
+      fontSize: 13,
       fontWeight: '800',
     },
     startTimerBtn: {
@@ -277,23 +368,23 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       gap: 6,
       backgroundColor: colors.primary,
-      paddingHorizontal: 12,
-      paddingVertical: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
       borderRadius: 999,
     },
     startTimerText: {
-      color: '#FFFFFF',
-      fontWeight: '700',
+      color: colors.onPrimary,
+      fontWeight: '800',
       fontSize: 13,
     },
     largeText: {
       flex: 1,
-      color: '#FFF8F1',
-      fontSize: 19,
-      lineHeight: 28,
+      color: colors.text,
+      fontSize: 18,
+      lineHeight: 27,
     },
     checkedText: {
       textDecorationLine: 'line-through',
-      opacity: 0.5,
+      opacity: 0.48,
     },
   });

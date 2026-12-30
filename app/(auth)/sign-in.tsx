@@ -9,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/authContext';
 import { isGoogleCancelError, signInWithGoogle } from '@/services/authService';
+import { M3HeroCard } from '@/components/M3Primitives';
 import { useTheme, type ThemeColors } from '@/lib/theme';
 
 export default function SignInScreen() {
@@ -34,15 +35,35 @@ export default function SignInScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.hero}>
-        <View style={styles.iconCircle}>
-          <Ionicons name="restaurant" size={44} color={colors.primary} />
+      <M3HeroCard style={styles.heroCard}>
+        <View style={styles.iconSquircle}>
+          <Ionicons name="restaurant" size={32} color="#FFFFFF" />
         </View>
-        <Text style={styles.title}>Savor</Text>
-        <Text style={styles.subtitle}>
-          Sign in with Google to access and sync your recipes.
-        </Text>
-      </View>
+        <View style={{ gap: 6 }}>
+          <Text style={styles.eyebrow}>FAMILY COOKBOOK</Text>
+          <Text style={styles.title}>Savor</Text>
+          <Text style={styles.subtitle}>
+            Sign in with Google to save recipes, upload cooking videos, and sync with your groups.
+          </Text>
+        </View>
+
+        {configured ? (
+          <Pressable
+            style={[styles.googleBtn, busy && styles.disabled]}
+            onPress={() => void handleGoogleSignIn()}
+            disabled={busy}
+          >
+            {busy ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <>
+                <Ionicons name="logo-google" size={19} color="#FFFFFF" />
+                <Text style={styles.googleBtnText}>Continue with Google</Text>
+              </>
+            )}
+          </Pressable>
+        ) : null}
+      </M3HeroCard>
 
       {!configured ? (
         <View style={styles.setupCard}>
@@ -53,22 +74,7 @@ export default function SignInScreen() {
             and Google Web Client ID. See <Text style={styles.mono}>docs/SETUP.md</Text>.
           </Text>
         </View>
-      ) : (
-        <Pressable
-          style={[styles.googleBtn, busy && styles.disabled]}
-          onPress={() => void handleGoogleSignIn()}
-          disabled={busy}
-        >
-          {busy ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <>
-              <Ionicons name="logo-google" size={20} color="#FFFFFF" />
-              <Text style={styles.googleBtnText}>Continue with Google</Text>
-            </>
-          )}
-        </Pressable>
-      )}
+      ) : null}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
@@ -80,32 +86,38 @@ const makeStyles = (colors: ThemeColors) =>
     container: {
       flex: 1,
       backgroundColor: colors.bg,
-      paddingHorizontal: 28,
+      paddingHorizontal: 20,
       justifyContent: 'center',
-      gap: 28,
+      gap: 18,
     },
-    hero: {
-      alignItems: 'center',
-      gap: 12,
+    heroCard: {
+      padding: 26,
+      gap: 20,
     },
-    iconCircle: {
-      width: 90,
-      height: 90,
-      borderRadius: 45,
-      backgroundColor: colors.primarySoft,
+    iconSquircle: {
+      width: 64,
+      height: 64,
+      borderRadius: 22,
+      backgroundColor: '#141418',
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: 4,
+    },
+    eyebrow: {
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 1.2,
+      color: colors.heroMuted,
     },
     title: {
-      fontSize: 30,
+      fontSize: 38,
       fontWeight: '800',
-      color: colors.text,
+      letterSpacing: -1,
+      color: colors.heroText,
     },
     subtitle: {
       fontSize: 15,
-      color: colors.textMuted,
-      textAlign: 'center',
+      fontStyle: 'italic',
+      color: colors.heroMuted,
       lineHeight: 22,
     },
     googleBtn: {
@@ -113,28 +125,26 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 10,
-      backgroundColor: colors.primary,
-      paddingVertical: 15,
-      borderRadius: 14,
+      backgroundColor: '#141418',
+      paddingVertical: 16,
+      borderRadius: 999,
     },
     disabled: {
       opacity: 0.65,
     },
     googleBtnText: {
       color: '#FFFFFF',
-      fontSize: 16,
-      fontWeight: '700',
+      fontSize: 15,
+      fontWeight: '800',
     },
     setupCard: {
       backgroundColor: colors.warningSoft,
-      borderColor: colors.warning,
-      borderWidth: 1,
-      borderRadius: 14,
-      padding: 16,
+      borderRadius: 24,
+      padding: 18,
       gap: 6,
     },
     setupTitle: {
-      fontSize: 15,
+      fontSize: 16,
       fontWeight: '800',
       color: colors.text,
     },
@@ -151,5 +161,6 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.danger,
       textAlign: 'center',
       fontSize: 13,
+      fontWeight: '600',
     },
   });

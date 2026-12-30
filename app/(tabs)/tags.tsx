@@ -19,8 +19,14 @@ import {
 } from '@/services/tagService';
 import { QUERY_KEYS } from '@/services/syncService';
 import { CategoryEditorModal } from '@/components/CategoryEditorModal';
+import { M3HeroCard, M3ScreenHeader } from '@/components/M3Primitives';
 import { TAG_COLOR_SWATCHES, type Tag } from '@/types/domain';
-import { useTheme, withAlpha, type ThemeColors } from '@/lib/theme';
+import {
+  getM3GroupRadius,
+  useTheme,
+  withAlpha,
+  type ThemeColors,
+} from '@/lib/theme';
 
 export default function CategoriesScreen() {
   const { colors, isDark } = useTheme();
@@ -75,39 +81,43 @@ export default function CategoriesScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.heroCard}>
-        <View style={styles.heroTop}>
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text style={styles.heroTitle}>Recipe Categories</Text>
-            <Text style={styles.heroSubtitle}>
-              Personalize each category with any emoji and custom color shade.
-            </Text>
-          </View>
-          <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>{tags.length}</Text>
-          </View>
-        </View>
-
-        <Pressable
-          style={styles.newBtn}
-          onPress={() => setCreateOpen(true)}
-          accessibilityLabel="Create new category"
-        >
-          <Ionicons name="add-circle-outline" size={20} color="#FFFFFF" />
-          <Text style={styles.newBtnText}>New Category</Text>
-        </Pressable>
-      </View>
+      <M3ScreenHeader
+        title="Categories"
+        subtitle={`${tags.length} ${tags.length === 1 ? 'category' : 'categories'} · emojis & custom shades`}
+      />
 
       <FlatList
         data={tags}
         keyExtractor={(t) => t.id}
         contentContainerStyle={styles.list}
-        renderItem={({ item }) => {
+        ListHeaderComponent={
+          <M3HeroCard style={styles.heroSpacing}>
+            <View style={{ gap: 4 }}>
+              <Text style={styles.heroEyebrow}>CUSTOM PALETTE</Text>
+              <Text style={styles.heroTitle}>Make your cookbook yours</Text>
+              <Text style={styles.heroSubtitle}>
+                Pair any emoji with a custom HSL shade for instant filtering and group sharing rules.
+              </Text>
+            </View>
+
+            <Pressable
+              style={styles.heroBtn}
+              onPress={() => setCreateOpen(true)}
+              accessibilityLabel="Create new category"
+            >
+              <Ionicons name="add" size={20} color="#FFFFFF" />
+              <Text style={styles.heroBtnText}>New Category</Text>
+            </Pressable>
+          </M3HeroCard>
+        }
+        renderItem={({ item, index }) => {
           const usage = counts[item.id] ?? 0;
           const cleanEmoji = item.emoji?.trim();
+          const groupRadii = getM3GroupRadius(index, tags.length, 26, 6);
+
           return (
             <Pressable
-              style={styles.card}
+              style={[styles.card, groupRadii]}
               onPress={() => setEditingTag(item)}
             >
               <View
@@ -116,9 +126,8 @@ export default function CategoriesScreen() {
                   {
                     backgroundColor: withAlpha(
                       item.color,
-                      isDark ? '38' : '1E',
+                      isDark ? '3D' : '24',
                     ),
-                    borderColor: withAlpha(item.color, '80'),
                   },
                 ]}
               >
@@ -144,14 +153,12 @@ export default function CategoriesScreen() {
                 </View>
 
                 <View style={styles.metaRow}>
-                  <View style={styles.colorTag}>
-                    <View
-                      style={[styles.smallDot, { backgroundColor: item.color }]}
-                    />
-                    <Text style={styles.colorHexText}>
-                      {item.color.toUpperCase()}
-                    </Text>
-                  </View>
+                  <View
+                    style={[styles.smallDot, { backgroundColor: item.color }]}
+                  />
+                  <Text style={styles.colorHexText}>
+                    {item.color.toUpperCase()}
+                  </Text>
                   <Text style={styles.usage}>
                     · {usage} {usage === 1 ? 'recipe' : 'recipes'}
                   </Text>
@@ -168,7 +175,7 @@ export default function CategoriesScreen() {
                   <Ionicons
                     name="color-palette-outline"
                     size={18}
-                    color={colors.primaryDark}
+                    color={colors.text}
                   />
                 </Pressable>
                 <Pressable
@@ -179,7 +186,7 @@ export default function CategoriesScreen() {
                 >
                   <Ionicons
                     name="trash-outline"
-                    size={18}
+                    size={17}
                     color={colors.danger}
                   />
                 </Pressable>
@@ -191,7 +198,7 @@ export default function CategoriesScreen() {
           <View style={styles.empty}>
             <Ionicons
               name="pricetags-outline"
-              size={40}
+              size={36}
               color={colors.textMuted}
             />
             <Text style={styles.emptyTitle}>No categories yet</Text>
@@ -239,80 +246,59 @@ export default function CategoriesScreen() {
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
-    heroCard: {
-      margin: 16,
-      marginBottom: 8,
-      backgroundColor: colors.surface,
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 16,
-      gap: 12,
+    heroSpacing: {
+      marginBottom: 14,
     },
-    heroTop: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      gap: 12,
+    heroEyebrow: {
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 1.1,
+      color: colors.heroMuted,
     },
     heroTitle: {
-      fontSize: 18,
+      fontSize: 24,
       fontWeight: '800',
-      color: colors.text,
+      letterSpacing: -0.5,
+      color: colors.heroText,
     },
     heroSubtitle: {
       fontSize: 13,
-      color: colors.textMuted,
-      lineHeight: 18,
+      fontStyle: 'italic',
+      color: colors.heroMuted,
+      lineHeight: 19,
     },
-    countBadge: {
-      backgroundColor: colors.primarySoft,
-      borderRadius: 999,
-      paddingHorizontal: 11,
-      paddingVertical: 4,
-      borderWidth: 1,
-      borderColor: colors.primary,
-    },
-    countBadgeText: {
-      fontSize: 13,
-      fontWeight: '800',
-      color: colors.primaryDark,
-    },
-    newBtn: {
+    heroBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 8,
-      backgroundColor: colors.primary,
-      borderRadius: 12,
-      paddingVertical: 12,
+      gap: 6,
+      backgroundColor: '#141418',
+      borderRadius: 999,
+      paddingVertical: 14,
     },
-    newBtnText: {
+    heroBtnText: {
       color: '#FFFFFF',
-      fontSize: 15,
+      fontSize: 14,
       fontWeight: '800',
     },
     list: {
-      padding: 16,
-      paddingTop: 8,
-      paddingBottom: 32,
-      gap: 10,
+      paddingHorizontal: 18,
+      paddingTop: 4,
+      paddingBottom: 36,
+      gap: 3.5,
     },
     card: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
+      gap: 14,
       backgroundColor: colors.surface,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 13,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
     },
     iconBox: {
       width: 46,
       height: 46,
-      borderRadius: 14,
-      borderWidth: 1,
+      borderRadius: 18,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -342,7 +328,7 @@ const makeStyles = (colors: ThemeColors) =>
     defaultBadge: {
       backgroundColor: colors.surfaceAlt,
       borderRadius: 999,
-      paddingHorizontal: 8,
+      paddingHorizontal: 9,
       paddingVertical: 2,
     },
     defaultBadgeText: {
@@ -354,17 +340,6 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-    },
-    colorTag: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      backgroundColor: colors.bg,
-      paddingHorizontal: 7,
-      paddingVertical: 2,
-      borderRadius: 6,
-      borderWidth: 1,
-      borderColor: colors.border,
     },
     smallDot: {
       width: 8,
@@ -380,7 +355,6 @@ const makeStyles = (colors: ThemeColors) =>
     usage: {
       fontSize: 12,
       color: colors.textMuted,
-      fontWeight: '600',
     },
     actionBtns: {
       flexDirection: 'row',
@@ -388,10 +362,10 @@ const makeStyles = (colors: ThemeColors) =>
       gap: 6,
     },
     iconActionBtn: {
-      width: 34,
-      height: 34,
-      borderRadius: 10,
-      backgroundColor: colors.primarySoft,
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.surfaceAlt,
       alignItems: 'center',
       justifyContent: 'center',
     },

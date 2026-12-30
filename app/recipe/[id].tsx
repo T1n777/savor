@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,13 +19,19 @@ import { QUERY_KEYS } from '@/services/syncService';
 import { DietBadge } from '@/components/DietBadge';
 import { MediaCarousel } from '@/components/MediaCarousel';
 import { CookingModeModal } from '@/components/CookingModeModal';
+import { M3ScreenHeader, type M3HeaderAction } from '@/components/M3Primitives';
 import {
   formatTagLabel,
   type IngredientItem,
   type StepItem,
   type TextItem,
 } from '@/types/domain';
-import { useTheme, withAlpha, type ThemeColors } from '@/lib/theme';
+import {
+  getM3GroupRadius,
+  useTheme,
+  withAlpha,
+  type ThemeColors,
+} from '@/lib/theme';
 
 export default function RecipeDetailScreen() {
   const { colors, isDark } = useTheme();
@@ -68,9 +74,11 @@ export default function RecipeDetailScreen() {
     try {
       const copyId = await copyRecipe(recipe.id);
       await qc.invalidateQueries({ queryKey: QUERY_KEYS.recipes });
-      Alert.alert('Saved Private Copy', 'This copy is private and editable only by you.', [
-        { text: 'OK', onPress: () => router.replace(`/recipe/${copyId}`) },
-      ]);
+      Alert.alert(
+        'Saved Private Copy',
+        'This copy is private and editable only by you.',
+        [{ text: 'OK', onPress: () => router.replace(`/recipe/${copyId}`) }],
+      );
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Could not save copy');
     } finally {
@@ -95,7 +103,10 @@ export default function RecipeDetailScreen() {
               await qc.invalidateQueries({ queryKey: QUERY_KEYS.recipes });
               router.replace('/(tabs)');
             } catch (err) {
-              Alert.alert('Error', err instanceof Error ? err.message : 'Could not delete recipe');
+              Alert.alert(
+                'Error',
+                err instanceof Error ? err.message : 'Could not delete recipe',
+              );
               setDeleting(false);
             }
           },
@@ -106,19 +117,27 @@ export default function RecipeDetailScreen() {
 
   if (isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
+      <View style={styles.container}>
+        <M3ScreenHeader title="Recipe" onBack={() => router.back()} compact />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
       </View>
     );
   }
 
   if (error || !recipe) {
     return (
-      <View style={styles.center}>
-        <Ionicons name="alert-circle-outline" size={38} color={colors.danger} />
-        <Text style={styles.errorText}>
-          {error instanceof Error ? error.message : 'Recipe unavailable or no longer shared.'}
-        </Text>
+      <View style={styles.container}>
+        <M3ScreenHeader title="Recipe" onBack={() => router.back()} compact />
+        <View style={styles.center}>
+          <Ionicons name="alert-circle-outline" size={38} color={colors.danger} />
+          <Text style={styles.errorText}>
+            {error instanceof Error
+              ? error.message
+              : 'Recipe unavailable or no longer shared.'}
+          </Text>
+        </View>
       </View>
     );
   }
@@ -126,16 +145,82 @@ export default function RecipeDetailScreen() {
   const isOwner = recipe.owner_id === userId;
   const mediaById = new Map(recipe.media.map((m) => [m.id, m]));
 
+  const headerActions: M3HeaderAction[] = [];
+  if (recipe.can_edit) {
+    headerActions.push({
+      icon: 'pencil-outline',
+      label: 'Edit recipe',
+      onPress: () => router.push(`/recipe/edit/${recipe.id}`),
+    });
+  }
+  if (isOwner) {
+    headerActions.push({
+      icon: 'time-outline',
+      label: 'Revision history',
+      onPress: () => router.push(`/recipe/history/${recipe.id}`),
+    });
+    headerActions.push({
+      icon: 'trash-outline',
+      label: 'Delete recipe',
+      destructive: true,
+      onPress: handleDeleteRecipe,
+    });
+  }
+
+  const subtitleParts = [
+    `By ${recipe.owner_name}`,
+    recipe.last_edited_by_name && recipe.version > 1
+      ? `Edited by ${recipe.last_edited_by_name}`
+      : null,
+    recipe.is_private ? 'Private' : null,
+    recipe.edit_locked && !recipe.is_private ? 'Locked' : null,
+  ].filter(Boolean);
+
+  const metaStats = [
+    recipe.servings
+      ? { icon: 'people-outline' as const, label: 'SERVINGS', value: `${recipe.servings}` }
+      : null,
+    recipe.prep_minutes !== null
+      ? { icon: 'cut-outline' as const, label: 'PREP', value: `${recipe.prep_minutes}m` }
+      : null,
+    recipe.cook_minutes !== null
+      ? { icon: 'flame-outline' as const, label: 'COOK', value: `${recipe.cook_minutes}m` }
+      : null,
+  ].filter((x): x is NonNullable<typeof x> => Boolean(x));
+
   return (
-    <>
-      <Stack.Screen options={{ title: recipe.title }} />
-      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <View style={styles.container}>
+      <M3ScreenHeader
+        title={recipe.title}
+        subtitle={subtitleParts.join(' · ')}
+        onBack={() => router.back()}
+        actions={headerActions}
+        compact
+      />
+
+      <ScrollView contentContainerStyle={styles.content}>
         <MediaCarousel media={recipe.media} signedUrls={signedUrls} />
 
         <View style={styles.body}>
-          <View style={styles.titleRow}>
-            <Text style={styles.title}>{recipe.title}</Text>
+          {/* Diet + Categories row */}
+          <View style={styles.badgeRow}>
             <DietBadge diet={recipe.diet} />
+            {recipe.tags.map((t) => (
+              <View
+                key={t.id}
+                style={[
+                  styles.tagPill,
+                  {
+                    backgroundColor: withAlpha(t.color, isDark ? '3D' : '22'),
+                  },
+                ]}
+              >
+                {!t.emoji ? (
+                  <View style={[styles.tagDot, { backgroundColor: t.color }]} />
+                ) : null}
+                <Text style={styles.tagPillText}>{formatTagLabel(t)}</Text>
+              </View>
+            ))}
           </View>
 
           {recipe.copied_from_author ? (
@@ -147,121 +232,56 @@ export default function RecipeDetailScreen() {
             </View>
           ) : null}
 
-          <Text style={styles.attribution}>
-            By {recipe.owner_name}
-            {recipe.last_edited_by_name && recipe.version > 1
-              ? ` · Last edited by ${recipe.last_edited_by_name}`
-              : ''}
-            {recipe.is_private ? ' · Private' : ''}
-            {recipe.edit_locked && !recipe.is_private ? ' · Locked' : ''}
-          </Text>
-
           {recipe.description ? (
             <Text style={styles.description}>{recipe.description}</Text>
           ) : null}
 
-          {(recipe.servings || recipe.prep_minutes || recipe.cook_minutes) ? (
-            <View style={styles.metaBar}>
-              {recipe.servings ? (
-                <View style={styles.metaItem}>
-                  <Ionicons name="people-outline" size={16} color={colors.primary} />
-                  <Text style={styles.metaValue}>{recipe.servings} servings</Text>
-                </View>
-              ) : null}
-              {recipe.prep_minutes !== null ? (
-                <View style={styles.metaItem}>
-                  <Ionicons name="cut-outline" size={16} color={colors.primary} />
-                  <Text style={styles.metaValue}>{recipe.prep_minutes}m prep</Text>
-                </View>
-              ) : null}
-              {recipe.cook_minutes !== null ? (
-                <View style={styles.metaItem}>
-                  <Ionicons name="flame-outline" size={16} color={colors.primary} />
-                  <Text style={styles.metaValue}>{recipe.cook_minutes}m cook</Text>
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-
-          {recipe.tags.length > 0 ? (
-            <View style={styles.tagRow}>
-              {recipe.tags.map((t) => (
-                <View
-                  key={t.id}
-                  style={[
-                    styles.tagPill,
-                    {
-                      borderColor: t.color,
-                      backgroundColor: withAlpha(t.color, isDark ? '33' : '16'),
-                    },
-                  ]}
-                >
-                  {!t.emoji ? (
-                    <View style={[styles.tagDot, { backgroundColor: t.color }]} />
-                  ) : null}
-                  <Text style={styles.tagPillText}>{formatTagLabel(t)}</Text>
+          {/* Bento Stats Row (ii-tools tile style) */}
+          {metaStats.length > 0 ? (
+            <View style={styles.statsRow}>
+              {metaStats.map((stat) => (
+                <View key={stat.label} style={styles.statTile}>
+                  <Ionicons name={stat.icon} size={18} color={colors.textMuted} />
+                  <Text style={styles.statValue}>{stat.value}</Text>
+                  <Text style={styles.statLabel}>{stat.label}</Text>
                 </View>
               ))}
             </View>
           ) : null}
 
-          {/* Action Bar */}
+          {/* Primary Actions */}
           <View style={styles.actions}>
             <Pressable style={styles.cookBtn} onPress={() => setCookingOpen(true)}>
-              <Ionicons name="flame" size={18} color="#FFFFFF" />
+              <Ionicons name="flame" size={18} color={colors.onPrimary} />
               <Text style={styles.cookBtnText}>Cooking Mode</Text>
             </Pressable>
 
-            {recipe.can_edit ? (
-              <Pressable
-                style={styles.secBtn}
-                onPress={() => router.push(`/recipe/edit/${recipe.id}`)}
-              >
-                <Ionicons name="pencil-outline" size={16} color={colors.primaryDark} />
-                <Text style={styles.secBtnText}>Edit</Text>
-              </Pressable>
-            ) : null}
-
             {!isOwner ? (
               <Pressable
-                style={styles.secBtn}
+                style={styles.dashedBtn}
                 disabled={copying}
                 onPress={() => void handleSaveCopy()}
               >
-                <Ionicons name="copy-outline" size={16} color={colors.primaryDark} />
-                <Text style={styles.secBtnText}>{copying ? 'Saving…' : 'Save Copy'}</Text>
+                <Ionicons name="copy-outline" size={17} color={colors.text} />
+                <Text style={styles.dashedBtnText}>
+                  {copying ? 'Saving…' : 'Save Copy'}
+                </Text>
               </Pressable>
-            ) : (
-              <>
-                <Pressable
-                  style={styles.secBtn}
-                  onPress={() => router.push(`/recipe/history/${recipe.id}`)}
-                >
-                  <Ionicons name="time-outline" size={16} color={colors.primaryDark} />
-                  <Text style={styles.secBtnText}>History</Text>
-                </Pressable>
-                <Pressable
-                  style={styles.deleteBtn}
-                  disabled={deleting}
-                  onPress={handleDeleteRecipe}
-                  accessibilityLabel="Delete recipe"
-                >
-                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
-                  <Text style={styles.deleteBtnText}>
-                    {deleting ? 'Deleting…' : 'Delete'}
-                  </Text>
-                </Pressable>
-              </>
-            )}
+            ) : null}
           </View>
 
-          {/* Dynamic Sections */}
+          {deleting ? (
+            <Text style={styles.deletingText}>Deleting recipe…</Text>
+          ) : null}
+
+          {/* Dynamic Sections as M3 Connected Tile Stacks */}
           {recipe.sections.map((section) => (
-            <View key={section.id} style={styles.sectionCard}>
+            <View key={section.id} style={styles.sectionBlock}>
               <Text style={styles.sectionTitle}>{section.title}</Text>
 
-              {section.kind === 'ingredients'
-                ? (section.items as IngredientItem[]).map((item, idx) => {
+              {section.kind === 'ingredients' ? (
+                <View style={styles.stackGroup}>
+                  {(section.items as IngredientItem[]).map((item, idx) => {
                     const key = `${section.id}-${idx}`;
                     const isChecked = Boolean(checked[key]);
                     return (
@@ -270,30 +290,61 @@ export default function RecipeDetailScreen() {
                         onPress={() =>
                           setChecked((prev) => ({ ...prev, [key]: !prev[key] }))
                         }
-                        style={styles.ingredientRow}
+                        style={[
+                          styles.ingredientTile,
+                          getM3GroupRadius(idx, section.items.length, 26, 6),
+                          isChecked && styles.ingredientTileChecked,
+                        ]}
                       >
-                        <Ionicons
-                          name={isChecked ? 'checkbox' : 'square-outline'}
-                          size={22}
-                          color={isChecked ? colors.primary : colors.textMuted}
-                        />
-                        <Text style={[styles.itemText, isChecked && styles.checkedText]}>
-                          {[item.qty, item.unit, item.name].filter(Boolean).join(' ')}
+                        <View
+                          style={[
+                            styles.checkCircle,
+                            isChecked && styles.checkCircleActive,
+                          ]}
+                        >
+                          {isChecked ? (
+                            <Ionicons
+                              name="checkmark"
+                              size={15}
+                              color={colors.onPrimary}
+                            />
+                          ) : null}
+                        </View>
+                        <Text
+                          style={[styles.itemText, isChecked && styles.checkedText]}
+                        >
+                          {[item.qty, item.unit, item.name]
+                            .filter(Boolean)
+                            .join(' ')}
                           {item.note ? ` (${item.note})` : ''}
                         </Text>
                       </Pressable>
                     );
-                  })
-                : null}
+                  })}
+                </View>
+              ) : null}
 
-              {section.kind === 'steps'
-                ? (section.items as StepItem[]).map((step, idx) => (
-                    <View key={`${section.id}-${idx}`} style={styles.stepRow}>
+              {section.kind === 'steps' ? (
+                <View style={styles.stackGroup}>
+                  {(section.items as StepItem[]).map((step, idx) => (
+                    <View
+                      key={`${section.id}-${idx}`}
+                      style={[
+                        styles.stepTile,
+                        getM3GroupRadius(idx, section.items.length, 26, 6),
+                      ]}
+                    >
                       <View style={styles.stepHeader}>
-                        <Text style={styles.stepNum}>Step {idx + 1}</Text>
+                        <View style={styles.stepNumPill}>
+                          <Text style={styles.stepNum}>Step {idx + 1}</Text>
+                        </View>
                         {step.timer_sec && step.timer_sec > 0 ? (
                           <View style={styles.timerChip}>
-                            <Ionicons name="timer-outline" size={13} color={colors.primaryDark} />
+                            <Ionicons
+                              name="timer-outline"
+                              size={13}
+                              color={colors.onPrimarySoft}
+                            />
                             <Text style={styles.timerChipText}>
                               {Math.round(step.timer_sec / 60)} min
                             </Text>
@@ -331,16 +382,25 @@ export default function RecipeDetailScreen() {
                         </ScrollView>
                       ) : null}
                     </View>
-                  ))
-                : null}
+                  ))}
+                </View>
+              ) : null}
 
-              {section.kind === 'text'
-                ? (section.items as TextItem[]).map((t, idx) => (
-                    <Text key={`${section.id}-${idx}`} style={styles.itemText}>
-                      {t.text}
-                    </Text>
-                  ))
-                : null}
+              {section.kind === 'text' ? (
+                <View style={styles.stackGroup}>
+                  {(section.items as TextItem[]).map((t, idx) => (
+                    <View
+                      key={`${section.id}-${idx}`}
+                      style={[
+                        styles.stepTile,
+                        getM3GroupRadius(idx, section.items.length, 26, 6),
+                      ]}
+                    >
+                      <Text style={styles.itemText}>{t.text}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </View>
           ))}
         </View>
@@ -351,133 +411,179 @@ export default function RecipeDetailScreen() {
         recipe={recipe}
         onClose={() => setCookingOpen(false)}
       />
-    </>
+    </View>
   );
 }
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
-    content: { paddingBottom: 48 },
+    content: { paddingTop: 4, paddingBottom: 56 },
     center: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
       padding: 24,
       gap: 12,
-      backgroundColor: colors.bg,
     },
     errorText: { fontSize: 15, color: colors.danger, textAlign: 'center' },
-    body: { padding: 16, gap: 14 },
-    titleRow: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      gap: 10,
-    },
-    title: { flex: 1, fontSize: 24, fontWeight: '800', color: colors.text },
-    copyBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      backgroundColor: colors.surfaceAlt,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 10,
-      alignSelf: 'flex-start',
-    },
-    copyBannerText: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
-    attribution: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
-    description: { fontSize: 15, color: colors.text, lineHeight: 22 },
-    metaBar: {
+    body: { paddingHorizontal: 18, paddingTop: 16, gap: 16 },
+    badgeRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: 14,
-      backgroundColor: colors.surface,
-      borderRadius: 12,
-      padding: 12,
-      borderWidth: 1,
-      borderColor: colors.border,
+      alignItems: 'center',
+      gap: 8,
     },
-    metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-    metaValue: { fontSize: 13, fontWeight: '700', color: colors.text },
-    tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     tagPill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      borderWidth: 1,
       borderRadius: 999,
-      paddingHorizontal: 10,
-      paddingVertical: 3,
+      paddingHorizontal: 11,
+      paddingVertical: 5,
     },
     tagDot: { width: 7, height: 7, borderRadius: 4 },
     tagPillText: { fontSize: 12, fontWeight: '700', color: colors.text },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    cookBtn: {
+    copyBanner: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      backgroundColor: colors.primary,
-      paddingHorizontal: 16,
-      paddingVertical: 11,
-      borderRadius: 12,
-    },
-    cookBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
-    secBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      backgroundColor: colors.primarySoft,
-      paddingHorizontal: 14,
-      paddingVertical: 11,
-      borderRadius: 12,
-    },
-    secBtnText: { color: colors.primaryDark, fontWeight: '700', fontSize: 14 },
-    deleteBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      backgroundColor: colors.dangerSoft,
-      borderWidth: 1,
-      borderColor: colors.danger,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      borderRadius: 12,
-    },
-    deleteBtnText: { color: colors.danger, fontWeight: '700', fontSize: 14 },
-    sectionCard: {
+      gap: 7,
       backgroundColor: colors.surface,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 16,
-      gap: 10,
+      paddingHorizontal: 13,
+      paddingVertical: 8,
+      borderRadius: 999,
+      alignSelf: 'flex-start',
     },
-    sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-    ingredientRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 3 },
-    stepRow: {
+    copyBannerText: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
+    description: {
+      fontSize: 15,
+      color: colors.textMuted,
+      lineHeight: 23,
+    },
+    statsRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    statTile: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: 22,
+      paddingVertical: 14,
+      paddingHorizontal: 12,
+      alignItems: 'flex-start',
+      gap: 4,
+    },
+    statValue: {
+      fontSize: 22,
+      fontWeight: '800',
+      letterSpacing: -0.5,
+      color: colors.text,
+      marginTop: 2,
+    },
+    statLabel: {
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.9,
+      color: colors.textMuted,
+    },
+    actions: { flexDirection: 'row', gap: 10 },
+    cookBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.primary,
+      paddingVertical: 15,
+      borderRadius: 999,
+    },
+    cookBtnText: { color: colors.onPrimary, fontWeight: '800', fontSize: 15 },
+    dashedBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
       gap: 6,
-      paddingBottom: 10,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
+      paddingVertical: 15,
+      borderRadius: 999,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: colors.border,
     },
-    stepHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    stepNum: { fontSize: 13, fontWeight: '800', color: colors.primaryDark },
+    dashedBtnText: { color: colors.text, fontWeight: '700', fontSize: 14 },
+    deletingText: {
+      fontSize: 13,
+      color: colors.danger,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
+    sectionBlock: {
+      gap: 10,
+      marginTop: 4,
+    },
+    sectionTitle: {
+      fontSize: 22,
+      fontWeight: '800',
+      letterSpacing: -0.4,
+      color: colors.text,
+      paddingHorizontal: 4,
+    },
+    stackGroup: {
+      gap: 3.5,
+    },
+    ingredientTile: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+    },
+    ingredientTileChecked: {
+      backgroundColor: colors.surfaceLow,
+    },
+    checkCircle: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkCircleActive: {
+      backgroundColor: colors.primary,
+    },
+    stepTile: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      gap: 8,
+    },
+    stepHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    stepNumPill: {
+      backgroundColor: colors.surfaceAlt,
+      paddingHorizontal: 11,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
+    stepNum: { fontSize: 12, fontWeight: '800', color: colors.text },
     timerChip: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
       backgroundColor: colors.primarySoft,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
       borderRadius: 999,
     },
-    timerChipText: { fontSize: 11, fontWeight: '700', color: colors.primaryDark },
-    itemText: { flex: 1, fontSize: 15, lineHeight: 22, color: colors.text },
+    timerChipText: { fontSize: 11, fontWeight: '700', color: colors.onPrimarySoft },
+    itemText: { flex: 1, fontSize: 15, lineHeight: 23, color: colors.text },
     checkedText: { textDecorationLine: 'line-through', color: colors.textMuted },
     stepMediaRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
-    stepThumbWrap: { position: 'relative', borderRadius: 10, overflow: 'hidden' },
-    stepThumb: { width: 88, height: 64 },
-    stepPlayIcon: { position: 'absolute', top: 21, left: 33 },
+    stepThumbWrap: { position: 'relative', borderRadius: 16, overflow: 'hidden' },
+    stepThumb: { width: 92, height: 68 },
+    stepPlayIcon: { position: 'absolute', top: 23, left: 35 },
   });

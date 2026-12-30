@@ -70,16 +70,14 @@ const makeStyles = (colors: ThemeColors) =>
     },
     scrollContent: {
       gap: 8,
-      paddingHorizontal: 16,
+      paddingHorizontal: 18,
       paddingVertical: 2,
     },
     modeChip: {
-      paddingHorizontal: 10,
-      paddingVertical: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
       borderRadius: 999,
       backgroundColor: colors.infoSoft,
-      borderWidth: 1,
-      borderColor: colors.info,
     },
     modeChipText: {
       fontSize: 12,
@@ -87,23 +85,20 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.info,
     },
     chip: {
-      paddingHorizontal: 12,
-      paddingVertical: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
       borderRadius: 999,
       backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
     },
     chipSelected: {
       backgroundColor: colors.primary,
-      borderColor: colors.primaryDark,
     },
     chipText: {
       fontSize: 13,
-      fontWeight: '600',
+      fontWeight: '700',
       color: colors.text,
     },
     chipTextSelected: {
-      color: '#FFFFFF',
+      color: colors.onPrimary,
     },
   });

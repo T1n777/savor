@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,6 +30,11 @@ import { fetchMyTags } from '@/services/tagService';
 import { fetchAllVisibleRecipes } from '@/services/recipeService';
 import { QUERY_KEYS, runVisibilityCheck } from '@/services/syncService';
 import {
+  M3HeroCard,
+  M3ScreenHeader,
+  M3SegmentedRow,
+} from '@/components/M3Primitives';
+import {
   DIET_LIMIT_LABELS,
   formatTagLabel,
   SHARE_MODE_LABELS,
@@ -37,10 +42,19 @@ import {
   type DietLimit,
   type ShareMode,
 } from '@/types/domain';
-import { useTheme, withAlpha, type ThemeColors } from '@/lib/theme';
+import {
+  getM3GroupRadius,
+  useTheme,
+  withAlpha,
+  type ThemeColors,
+} from '@/lib/theme';
 
 const SHARE_MODES: ShareMode[] = ['all', 'tags', 'manual', 'none'];
 const DIET_LIMITS: DietLimit[] = ['any', 'veg', 'veg_egg'];
+const CONTRIBUTION_OPTIONS: Array<{ value: ContributionMode; label: string }> = [
+  { value: 'everyone', label: 'Everyone' },
+  { value: 'owner_only', label: 'Only Me' },
+];
 
 export default function GroupDetailScreen() {
   const { colors, isDark } = useTheme();
@@ -87,7 +101,6 @@ export default function GroupDetailScreen() {
     }
   }, [group, hydrated]);
 
-  // Live preview of "You're sharing N recipes here"
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -209,8 +222,11 @@ export default function GroupDetailScreen() {
 
   if (isLoading || !group) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
+      <View style={styles.container}>
+        <M3ScreenHeader title="Group" onBack={() => router.back()} compact />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
       </View>
     );
   }
@@ -220,43 +236,108 @@ export default function GroupDetailScreen() {
   const hiddenSet = new Set(group.hidden_recipe_ids);
 
   return (
-    <>
-      <Stack.Screen options={{ title: group.name }} />
+    <View style={styles.container}>
+      <M3ScreenHeader
+        title={group.name}
+        subtitle={`${DIET_LIMIT_LABELS[group.diet_limit]} · ${group.members.length} ${group.members.length === 1 ? 'member' : 'members'}`}
+        onBack={() => router.back()}
+        compact
+      />
+
       <ScrollView
-        style={styles.container}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
-        {/* My Sharing Settings */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>My Sharing in {group.name}</Text>
-          <View style={styles.previewBadge}>
-            <Text style={styles.previewText}>
-              You&apos;re sharing {previewCount} {previewCount === 1 ? 'recipe' : 'recipes'} here
-            </Text>
-          </View>
+        {/* Owner Invite Hero Card */}
+        {isOwner ? (
+          <M3HeroCard>
+            <View style={{ gap: 4 }}>
+              <Text style={styles.heroEyebrow}>INVITE FAMILY & FRIENDS</Text>
+              <Text style={styles.heroTitle}>
+                {inviteCode ? inviteCode : 'Share this cookbook'}
+              </Text>
+              <Text style={styles.heroSub}>
+                {inviteCode
+                  ? '7-day invite code · share via WhatsApp or copy'
+                  : 'Generate a temporary invite code so others can join and choose what to share.'}
+              </Text>
+            </View>
 
-          {SHARE_MODES.map((mode) => {
+            {inviteCode ? (
+              <View style={styles.heroBtnRow}>
+                <Pressable
+                  style={styles.heroDashedBtn}
+                  onPress={async () => {
+                    await Clipboard.setStringAsync(inviteCode);
+                    Alert.alert('Copied', `Code ${inviteCode} copied.`);
+                  }}
+                >
+                  <Ionicons name="copy-outline" size={16} color={colors.heroText} />
+                  <Text style={styles.heroDashedText}>Copy</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.heroPrimaryBtn}
+                  onPress={() => void handleShareInvite()}
+                >
+                  <Ionicons name="share-social-outline" size={16} color="#FFFFFF" />
+                  <Text style={styles.heroPrimaryText}>Share</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                style={styles.heroPrimaryBtn}
+                onPress={() => void handleCreateInvite()}
+              >
+                <Ionicons name="key-outline" size={17} color="#FFFFFF" />
+                <Text style={styles.heroPrimaryText}>Generate 7-Day Invite Code</Text>
+              </Pressable>
+            )}
+          </M3HeroCard>
+        ) : null}
+
+        {/* My Sharing Settings */}
+        <Text style={styles.sectionHeading}>My Sharing</Text>
+        <View style={styles.previewPill}>
+          <Ionicons name="sparkles-outline" size={15} color={colors.info} />
+          <Text style={styles.previewText}>
+            You&apos;re sharing {previewCount} {previewCount === 1 ? 'recipe' : 'recipes'} here
+          </Text>
+        </View>
+
+        <View style={styles.stackGroup}>
+          {SHARE_MODES.map((mode, idx) => {
             const active = shareMode === mode;
             return (
               <Pressable
                 key={mode}
                 onPress={() => setShareMode(mode)}
-                style={[styles.option, active && styles.optionActive]}
+                style={[
+                  styles.optionTile,
+                  getM3GroupRadius(idx, SHARE_MODES.length, 26, 6),
+                  active && styles.optionTileActive,
+                ]}
               >
-                <Ionicons
-                  name={active ? 'radio-button-on' : 'radio-button-off'}
-                  size={19}
-                  color={active ? colors.primary : colors.textMuted}
-                />
-                <Text style={[styles.optionText, active && { color: colors.primaryDark }]}>
+                <Text style={[styles.optionText, active && { fontWeight: '800' }]}>
                   {SHARE_MODE_LABELS[mode]}
                 </Text>
+                <View
+                  style={[
+                    styles.checkCircle,
+                    active && styles.checkCircleActive,
+                  ]}
+                >
+                  {active ? (
+                    <Ionicons name="checkmark" size={14} color={colors.onPrimary} />
+                  ) : null}
+                </View>
               </Pressable>
             );
           })}
+        </View>
 
-          {shareMode === 'tags' ? (
+        {shareMode === 'tags' ? (
+          <View style={styles.card}>
+            <Text style={styles.eyebrow}>SHARED CATEGORIES</Text>
             <View style={styles.tagWrap}>
               {myTags.map((t) => {
                 const picked = selectedTagIds.includes(t.id);
@@ -271,18 +352,22 @@ export default function GroupDetailScreen() {
                     style={[
                       styles.tagChip,
                       picked && {
-                        backgroundColor: withAlpha(t.color, isDark ? '40' : '22'),
-                        borderColor: t.color,
+                        backgroundColor: withAlpha(t.color, isDark ? '48' : '2A'),
                       },
                     ]}
                   >
                     <Text style={styles.tagChipText}>{formatTagLabel(t)}</Text>
+                    {picked ? (
+                      <Ionicons name="checkmark" size={14} color={colors.text} />
+                    ) : null}
                   </Pressable>
                 );
               })}
             </View>
-          ) : null}
+          </View>
+        ) : null}
 
+        <View style={styles.card}>
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Allow members to edit my recipes</Text>
@@ -293,8 +378,8 @@ export default function GroupDetailScreen() {
             <Switch
               value={allowEdit}
               onValueChange={setAllowEdit}
-              trackColor={{ false: colors.surfaceAlt, true: colors.primary }}
-              thumbColor="#FFFFFF"
+              trackColor={{ false: colors.surfaceHighest, true: colors.primary }}
+              thumbColor={allowEdit ? colors.onPrimary : '#FFFFFF'}
             />
           </View>
 
@@ -309,92 +394,58 @@ export default function GroupDetailScreen() {
           </Pressable>
         </View>
 
-        {/* Owner Invite Card */}
-        {isOwner ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Invite Family or Friends</Text>
-            {inviteCode ? (
-              <>
-                <View style={styles.codeBox}>
-                  <Text style={styles.codeText}>{inviteCode}</Text>
-                </View>
-                <View style={styles.rowBtns}>
-                  <Pressable
-                    style={styles.secBtn}
-                    onPress={async () => {
-                      await Clipboard.setStringAsync(inviteCode);
-                      Alert.alert('Copied', `Code ${inviteCode} copied.`);
-                    }}
-                  >
-                    <Ionicons name="copy-outline" size={16} color={colors.primaryDark} />
-                    <Text style={styles.secBtnText}>Copy Code</Text>
-                  </Pressable>
-                  <Pressable style={styles.primaryBtnFlex} onPress={() => void handleShareInvite()}>
-                    <Ionicons name="share-social-outline" size={16} color="#FFFFFF" />
-                    <Text style={styles.primaryBtnText}>Share on WhatsApp</Text>
-                  </Pressable>
-                </View>
-              </>
-            ) : (
-              <Pressable style={styles.secBtn} onPress={() => void handleCreateInvite()}>
-                <Ionicons name="key-outline" size={16} color={colors.primaryDark} />
-                <Text style={styles.secBtnText}>Generate 7-Day Invite Code</Text>
-              </Pressable>
-            )}
-          </View>
-        ) : null}
-
         {/* Owner Group Settings */}
         {isOwner ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Group Rules (Owner)</Text>
-            <Text style={styles.muted}>Diet limit (enforced for every contributor):</Text>
-            <View style={styles.pillRow}>
-              {DIET_LIMITS.map((l) => (
-                <Pressable
-                  key={l}
-                  onPress={() => void handleUpdateGroup({ diet_limit: l })}
-                  style={[styles.modePill, group.diet_limit === l && styles.modePillActive]}
-                >
-                  <Text
-                    style={[
-                      styles.modePillText,
-                      group.diet_limit === l && { color: '#FFFFFF' },
-                    ]}
-                  >
-                    {DIET_LIMIT_LABELS[l]}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+          <>
+            <Text style={styles.sectionHeading}>Group Rules</Text>
+            <View style={styles.card}>
+              <Text style={styles.eyebrow}>DIET LIMIT (ALL CONTRIBUTORS)</Text>
+              <View style={styles.pillRow}>
+                {DIET_LIMITS.map((l) => {
+                  const active = group.diet_limit === l;
+                  return (
+                    <Pressable
+                      key={l}
+                      onPress={() => void handleUpdateGroup({ diet_limit: l })}
+                      style={[styles.modePill, active && styles.modePillActive]}
+                    >
+                      <Text
+                        style={[
+                          styles.modePillText,
+                          active && { color: colors.onPrimary },
+                        ]}
+                      >
+                        {DIET_LIMIT_LABELS[l]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-            <Text style={styles.muted}>Who can add recipes:</Text>
-            <View style={styles.pillRow}>
-              {(['everyone', 'owner_only'] as ContributionMode[]).map((c) => (
-                <Pressable
-                  key={c}
-                  onPress={() => void handleUpdateGroup({ contributions: c })}
-                  style={[styles.modePill, group.contributions === c && styles.modePillActive]}
-                >
-                  <Text
-                    style={[
-                      styles.modePillText,
-                      group.contributions === c && { color: '#FFFFFF' },
-                    ]}
-                  >
-                    {c === 'everyone' ? 'Everyone' : 'Only Me'}
-                  </Text>
-                </Pressable>
-              ))}
+              <Text style={[styles.eyebrow, { marginTop: 6 }]}>WHO CAN ADD RECIPES</Text>
+              <M3SegmentedRow
+                options={CONTRIBUTION_OPTIONS}
+                value={group.contributions}
+                onChange={(c) => void handleUpdateGroup({ contributions: c })}
+              />
             </View>
-          </View>
+          </>
         ) : null}
 
         {/* Members */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Members ({group.members.length})</Text>
-          {group.members.map((m) => (
-            <View key={m.user_id} style={styles.memberRow}>
+        <Text style={styles.sectionHeading}>Members ({group.members.length})</Text>
+        <View style={styles.stackGroup}>
+          {group.members.map((m, idx) => (
+            <View
+              key={m.user_id}
+              style={[
+                styles.memberTile,
+                getM3GroupRadius(idx, group.members.length, 26, 6),
+              ]}
+            >
+              <View style={styles.leadingCircle}>
+                <Ionicons name="person-outline" size={18} color={colors.text} />
+              </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowTitle}>
                   {m.display_name} {m.user_id === userId ? '(You)' : ''}
@@ -405,60 +456,71 @@ export default function GroupDetailScreen() {
                 </Text>
               </View>
               {isOwner && m.user_id !== userId ? (
-                <Pressable onPress={() => handleRemoveOrLeave(m.user_id, m.display_name, false)}>
-                  <Ionicons name="person-remove-outline" size={20} color={colors.danger} />
+                <Pressable
+                  style={styles.removeCircle}
+                  onPress={() => handleRemoveOrLeave(m.user_id, m.display_name, false)}
+                >
+                  <Ionicons name="person-remove-outline" size={18} color={colors.danger} />
                 </Pressable>
               ) : null}
             </View>
           ))}
-
-          {!isOwner ? (
-            <Pressable
-              style={styles.leaveBtn}
-              onPress={() => handleRemoveOrLeave(userId, 'yourself', true)}
-            >
-              <Text style={styles.leaveText}>Leave Group</Text>
-            </Pressable>
-          ) : null}
         </View>
 
-        {/* Owner Moderation: Hide/Unhide recipes */}
+        {/* Owner Moderation */}
         {isOwner && (groupRecipes.length > 0 || group.hidden_recipes.length > 0) ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Moderate Recipes in Group</Text>
-            {groupRecipes.map((r) => {
-              const hidden = hiddenSet.has(r.id);
-              return (
-                <View key={r.id} style={styles.memberRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.rowTitle} numberOfLines={1}>{r.title}</Text>
-                    <Text style={styles.muted}>By {r.owner_name}</Text>
-                  </View>
-                  <Pressable
-                    onPress={async () => {
-                      await setRecipeHiddenInGroup(group.id, r.id, userId, !hidden);
-                      await runVisibilityCheck();
-                      await refetch();
-                    }}
+          <>
+            <Text style={styles.sectionHeading}>Moderate Recipes</Text>
+            <View style={styles.stackGroup}>
+              {groupRecipes.map((r, idx) => {
+                const hidden = hiddenSet.has(r.id);
+                const total = groupRecipes.length + group.hidden_recipes.length;
+                return (
+                  <View
+                    key={r.id}
+                    style={[
+                      styles.memberTile,
+                      getM3GroupRadius(idx, total, 26, 6),
+                    ]}
                   >
-                    <Text style={styles.hideLink}>{hidden ? 'Unhide' : 'Hide'}</Text>
-                  </Pressable>
-                </View>
-              );
-            })}
-
-            {group.hidden_recipes.length > 0 ? (
-              <>
-                <Text style={[styles.muted, { marginTop: 6, fontWeight: '700' }]}>
-                  Hidden from this group ({group.hidden_recipes.length})
-                </Text>
-                {group.hidden_recipes.map((h) => (
-                  <View key={`hidden-${h.recipe_id}`} style={styles.memberRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.rowTitle} numberOfLines={1}>{h.title}</Text>
+                      <Text style={styles.rowTitle} numberOfLines={1}>
+                        {r.title}
+                      </Text>
+                      <Text style={styles.muted}>By {r.owner_name}</Text>
+                    </View>
+                    <Pressable
+                      style={styles.modPill}
+                      onPress={async () => {
+                        await setRecipeHiddenInGroup(group.id, r.id, userId, !hidden);
+                        await runVisibilityCheck();
+                        await refetch();
+                      }}
+                    >
+                      <Text style={styles.hideLink}>{hidden ? 'Unhide' : 'Hide'}</Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+
+              {group.hidden_recipes.map((h, idx) => {
+                const total = groupRecipes.length + group.hidden_recipes.length;
+                return (
+                  <View
+                    key={`hidden-${h.recipe_id}`}
+                    style={[
+                      styles.memberTile,
+                      getM3GroupRadius(groupRecipes.length + idx, total, 26, 6),
+                    ]}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowTitle} numberOfLines={1}>
+                        {h.title}
+                      </Text>
                       <Text style={styles.muted}>By {h.owner_name} · Hidden</Text>
                     </View>
                     <Pressable
+                      style={styles.modPillInfo}
                       onPress={async () => {
                         await setRecipeHiddenInGroup(group.id, h.recipe_id, userId, false);
                         await runVisibilityCheck();
@@ -468,160 +530,215 @@ export default function GroupDetailScreen() {
                       <Text style={styles.unhideLink}>Unhide</Text>
                     </Pressable>
                   </View>
-                ))}
-              </>
-            ) : null}
-          </View>
+                );
+              })}
+            </View>
+          </>
         ) : null}
 
+        {/* Danger Action: Delete Group (Owner) or Leave Group (Member) */}
         {isOwner ? (
           <Pressable
-            style={[styles.deleteGroupBtn, deletingGroup && { opacity: 0.65 }]}
+            style={[styles.dangerBtn, deletingGroup && { opacity: 0.65 }]}
             disabled={deletingGroup}
             onPress={handleDeleteGroup}
             accessibilityLabel="Delete group"
           >
-            <Ionicons name="trash-outline" size={18} color={colors.danger} />
-            <Text style={styles.deleteGroupText}>
+            <Ionicons name="trash-outline" size={18} color={colors.onDangerContainer} />
+            <Text style={styles.dangerBtnText}>
               {deletingGroup ? 'Deleting Group…' : 'Delete Group'}
             </Text>
           </Pressable>
-        ) : null}
+        ) : (
+          <Pressable
+            style={styles.dangerBtn}
+            onPress={() => handleRemoveOrLeave(userId, 'yourself', true)}
+          >
+            <Ionicons name="exit-outline" size={18} color={colors.onDangerContainer} />
+            <Text style={styles.dangerBtnText}>Leave Group</Text>
+          </Pressable>
+        )}
       </ScrollView>
-    </>
+    </View>
   );
 }
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
-    content: { padding: 16, gap: 14, paddingBottom: 48 },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 16,
-      gap: 10,
+    content: { paddingHorizontal: 18, paddingTop: 6, paddingBottom: 56, gap: 12 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    heroEyebrow: {
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 1.1,
+      color: colors.heroMuted,
     },
-    cardTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
-    previewBadge: {
-      backgroundColor: colors.infoSoft,
-      borderRadius: 10,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
+    heroTitle: {
+      fontSize: 28,
+      fontWeight: '800',
+      letterSpacing: 1,
+      color: colors.heroText,
     },
-    previewText: { color: colors.info, fontSize: 13, fontWeight: '700' },
-    option: {
+    heroSub: {
+      fontSize: 13,
+      fontStyle: 'italic',
+      color: colors.heroMuted,
+      lineHeight: 19,
+    },
+    heroBtnRow: { flexDirection: 'row', gap: 10 },
+    heroPrimaryBtn: {
+      flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
-      paddingVertical: 10,
-      paddingHorizontal: 12,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.bg,
-    },
-    optionActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-    optionText: { fontSize: 14, fontWeight: '700', color: colors.text },
-    tagWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    tagChip: {
-      paddingHorizontal: 11,
-      paddingVertical: 5,
+      justifyContent: 'center',
+      gap: 7,
+      backgroundColor: '#141418',
       borderRadius: 999,
-      borderWidth: 1.5,
-      borderColor: colors.border,
-      backgroundColor: colors.bg,
+      paddingVertical: 14,
     },
-    tagChipText: { fontSize: 12, fontWeight: '700', color: colors.text },
-    switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
-    rowTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
+    heroPrimaryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+    heroDashedBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 7,
+      borderRadius: 999,
+      paddingVertical: 14,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: 'rgba(20, 20, 24, 0.35)',
+    },
+    heroDashedText: { color: colors.heroText, fontWeight: '800', fontSize: 14 },
+    sectionHeading: {
+      fontSize: 20,
+      fontWeight: '800',
+      letterSpacing: -0.4,
+      color: colors.text,
+      marginTop: 8,
+      paddingHorizontal: 4,
+    },
+    previewPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 7,
+      backgroundColor: colors.infoSoft,
+      borderRadius: 999,
+      paddingVertical: 8,
+      paddingHorizontal: 14,
+    },
+    previewText: { color: colors.info, fontSize: 13, fontWeight: '700' },
+    stackGroup: { gap: 3.5 },
+    optionTile: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 18,
+      paddingVertical: 15,
+      backgroundColor: colors.surface,
+    },
+    optionTileActive: { backgroundColor: colors.surfaceAlt },
+    optionText: { fontSize: 14, fontWeight: '700', color: colors.text },
+    checkCircle: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceHighest,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkCircleActive: { backgroundColor: colors.primary },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 26,
+      padding: 18,
+      gap: 12,
+    },
+    eyebrow: {
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 0.9,
+      color: colors.textMuted,
+    },
+    tagWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    tagChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 13,
+      paddingVertical: 8,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceLow,
+    },
+    tagChipText: { fontSize: 13, fontWeight: '700', color: colors.text },
+    switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    rowTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
     muted: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },
     primaryBtn: {
       backgroundColor: colors.primary,
-      borderRadius: 12,
-      paddingVertical: 12,
+      borderRadius: 999,
+      paddingVertical: 15,
       alignItems: 'center',
     },
-    primaryBtnFlex: {
-      flex: 1.4,
-      flexDirection: 'row',
-      gap: 6,
-      backgroundColor: colors.primary,
-      borderRadius: 12,
-      paddingVertical: 11,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    primaryBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
-    secBtn: {
-      flex: 1,
-      flexDirection: 'row',
-      gap: 6,
-      backgroundColor: colors.primarySoft,
-      borderRadius: 12,
-      paddingVertical: 11,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    secBtnText: { color: colors.primaryDark, fontWeight: '700', fontSize: 13 },
-    codeBox: {
-      backgroundColor: colors.bg,
-      borderWidth: 1.5,
-      borderStyle: 'dashed',
-      borderColor: colors.primary,
-      borderRadius: 12,
-      paddingVertical: 14,
-      alignItems: 'center',
-    },
-    codeText: {
-      fontSize: 28,
-      fontWeight: '800',
-      letterSpacing: 6,
-      color: colors.primaryDark,
-    },
-    rowBtns: { flexDirection: 'row', gap: 8 },
+    primaryBtnText: { color: colors.onPrimary, fontWeight: '800', fontSize: 15 },
     pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     modePill: {
-      paddingHorizontal: 12,
-      paddingVertical: 7,
+      paddingHorizontal: 15,
+      paddingVertical: 10,
       borderRadius: 999,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.surfaceLow,
     },
-    modePillActive: { backgroundColor: colors.primary, borderColor: colors.primaryDark },
-    modePillText: { fontSize: 12, fontWeight: '700', color: colors.text },
-    memberRow: {
+    modePillActive: { backgroundColor: colors.primary },
+    modePillText: { fontSize: 13, fontWeight: '700', color: colors.text },
+    memberTile: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
-      paddingVertical: 6,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
+      gap: 14,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
     },
-    hideLink: { fontSize: 13, fontWeight: '700', color: colors.danger },
-    unhideLink: { fontSize: 13, fontWeight: '700', color: colors.info },
-    leaveBtn: {
-      marginTop: 4,
-      backgroundColor: colors.dangerSoft,
-      borderRadius: 12,
-      paddingVertical: 11,
+    leadingCircle: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceAlt,
       alignItems: 'center',
+      justifyContent: 'center',
     },
-    leaveText: { color: colors.danger, fontWeight: '700', fontSize: 14 },
-    deleteGroupBtn: {
+    removeCircle: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.dangerSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    modPill: {
+      backgroundColor: colors.dangerSoft,
+      paddingHorizontal: 13,
+      paddingVertical: 7,
+      borderRadius: 999,
+    },
+    modPillInfo: {
+      backgroundColor: colors.infoSoft,
+      paddingHorizontal: 13,
+      paddingVertical: 7,
+      borderRadius: 999,
+    },
+    hideLink: { fontSize: 12, fontWeight: '800', color: colors.danger },
+    unhideLink: { fontSize: 12, fontWeight: '800', color: colors.info },
+    dangerBtn: {
+      marginTop: 8,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
-      backgroundColor: colors.dangerSoft,
-      borderWidth: 1,
-      borderColor: colors.danger,
-      borderRadius: 14,
-      paddingVertical: 13,
+      backgroundColor: colors.dangerContainer,
+      borderRadius: 999,
+      paddingVertical: 15,
     },
-    deleteGroupText: { color: colors.danger, fontWeight: '700', fontSize: 15 },
+    dangerBtnText: { color: colors.onDangerContainer, fontWeight: '800', fontSize: 15 },
   });

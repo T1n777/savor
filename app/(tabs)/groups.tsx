@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/authContext';
 import { deleteGroups, fetchMyGroups } from '@/services/groupService';
 import { QUERY_KEYS, runVisibilityCheck } from '@/services/syncService';
+import { M3ScreenHeader, M3SheetHandle } from '@/components/M3Primitives';
 import {
   SelectionActionBar,
   type SelectionAction,
@@ -26,7 +27,7 @@ import {
   SHARE_MODE_LABELS,
   type GroupSummary,
 } from '@/types/domain';
-import { useTheme, type ThemeColors } from '@/lib/theme';
+import { getM3GroupRadius, useTheme, type ThemeColors } from '@/lib/theme';
 
 export default function GroupsScreen() {
   const { colors } = useTheme();
@@ -156,7 +157,6 @@ export default function GroupsScreen() {
     );
   }, [activeSelectedIds, groups, qc, exitSelection]);
 
-  // Extensible bulk actions bar: add more multi-select actions here later.
   const selectionActions = useMemo<SelectionAction[]>(
     () => [
       {
@@ -171,15 +171,17 @@ export default function GroupsScreen() {
     [bulkBusy, confirmBulkDelete],
   );
 
-  function renderGroup({ item }: { item: GroupSummary }) {
+  function renderGroup({ item, index }: { item: GroupSummary; index: number }) {
     const isOwner = item.my_role === 'owner';
     const isSelected = selectionActive && activeSelectedSet.has(item.id);
     const dimmedInSelection = selectionActive && !isOwner;
+    const groupRadii = getM3GroupRadius(index, groups.length, 26, 6);
 
     return (
       <Pressable
         style={[
           styles.card,
+          groupRadii,
           isSelected && styles.cardSelected,
           dimmedInSelection && styles.cardDimmed,
         ]}
@@ -198,52 +200,64 @@ export default function GroupsScreen() {
           selectionActive && isOwner ? { selected: isSelected } : undefined
         }
       >
-        <View style={styles.cardHeader}>
-          {selectionActive && isOwner ? (
-            <View
-              style={[
-                styles.checkBadge,
-                isSelected && styles.checkBadgeSelected,
-              ]}
-            >
-              <Ionicons
-                name={isSelected ? 'checkmark' : 'ellipse-outline'}
-                size={isSelected ? 15 : 17}
-                color={isSelected ? '#FFFFFF' : colors.textMuted}
-              />
+        <View
+          style={[
+            styles.leadingCircle,
+            isSelected && styles.leadingCircleSelected,
+          ]}
+        >
+          <Ionicons
+            name={
+              selectionActive && isOwner
+                ? isSelected
+                  ? 'checkmark'
+                  : 'ellipse-outline'
+                : 'people-outline'
+            }
+            size={20}
+            color={isSelected ? colors.onPrimary : colors.text}
+          />
+        </View>
+
+        <View style={{ flex: 1, gap: 6 }}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.groupName} numberOfLines={1}>
+              {item.name}
+            </Text>
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleText}>
+                {isOwner ? 'Owner' : 'Member'}
+              </Text>
             </View>
-          ) : null}
-          <Text style={styles.groupName}>{item.name}</Text>
-          <View style={styles.roleBadge}>
-            <Text style={styles.roleText}>
-              {isOwner ? 'Owner' : 'Member'}
-            </Text>
           </View>
+
+          <Text style={styles.shareLine} numberOfLines={1}>
+            {DIET_LIMIT_LABELS[item.diet_limit]} · {item.member_count}{' '}
+            {item.member_count === 1 ? 'member' : 'members'}
+          </Text>
+
+          <Text style={styles.shareSub} numberOfLines={1}>
+            Sharing: {SHARE_MODE_LABELS[item.my_share_mode]}
+            {item.my_allow_edit ? ' · Collaborative' : ''}
+          </Text>
         </View>
 
-        <View style={styles.metaRow}>
-          <View style={styles.pill}>
-            <Ionicons name="leaf-outline" size={13} color={colors.textMuted} />
-            <Text style={styles.pillText}>{DIET_LIMIT_LABELS[item.diet_limit]}</Text>
-          </View>
-          <View style={styles.pill}>
-            <Ionicons name="people-outline" size={13} color={colors.textMuted} />
-            <Text style={styles.pillText}>
-              {item.member_count} {item.member_count === 1 ? 'member' : 'members'}
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.shareLine}>
-          My sharing: <Text style={{ fontWeight: '700' }}>{SHARE_MODE_LABELS[item.my_share_mode]}</Text>
-          {item.my_allow_edit ? ' · Others can edit' : ''}
-        </Text>
+        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
       </Pressable>
     );
   }
 
   return (
     <View style={styles.container}>
+      <M3ScreenHeader
+        title="Groups"
+        subtitle={
+          groups.length === 0
+            ? 'Share recipes with family & friends'
+            : `${groups.length} ${groups.length === 1 ? 'group' : 'groups'} connected`
+        }
+      />
+
       {selectionActive ? (
         <SelectionActionBar
           selectedCount={activeSelectedIds.length}
@@ -259,15 +273,15 @@ export default function GroupsScreen() {
             style={styles.primaryBtn}
             onPress={() => router.push('/group/new')}
           >
-            <Ionicons name="add-circle-outline" size={19} color="#FFFFFF" />
+            <Ionicons name="add" size={19} color={colors.onPrimary} />
             <Text style={styles.primaryBtnText}>Create Group</Text>
           </Pressable>
           <Pressable
-            style={styles.secondaryBtn}
+            style={styles.dashedBtn}
             onPress={() => setJoinVisible(true)}
           >
-            <Ionicons name="key-outline" size={18} color={colors.primaryDark} />
-            <Text style={styles.secondaryBtnText}>Join with Code</Text>
+            <Ionicons name="key-outline" size={17} color={colors.text} />
+            <Text style={styles.dashedBtnText}>Join with Code</Text>
           </Pressable>
         </View>
       )}
@@ -279,11 +293,17 @@ export default function GroupsScreen() {
         extraData={{ selectionActive, selectedIds }}
         contentContainerStyle={styles.list}
         refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={colors.primary} />
+          <RefreshControl
+            refreshing={isRefetching}
+            onRefresh={() => void refetch()}
+            tintColor={colors.primary}
+          />
         }
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Ionicons name="people-outline" size={42} color={colors.textMuted} />
+            <View style={styles.emptyCircle}>
+              <Ionicons name="people-outline" size={28} color={colors.textMuted} />
+            </View>
             <Text style={styles.emptyTitle}>No groups yet</Text>
             <Text style={styles.emptyText}>
               Create a group to share recipes with family and friends, with custom diet and category controls.
@@ -292,14 +312,22 @@ export default function GroupsScreen() {
         }
       />
 
-      <Modal visible={joinVisible} transparent animationType="fade" onRequestClose={() => setJoinVisible(false)}>
+      <Modal
+        visible={joinVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setJoinVisible(false)}
+      >
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <View style={styles.modalSheet}>
+            <M3SheetHandle />
             <Text style={styles.modalTitle}>Join a Group</Text>
-            <Text style={styles.modalSub}>Enter the 6-character invite code shared with you.</Text>
+            <Text style={styles.modalSub}>
+              Enter the 6-character invite code shared with you.
+            </Text>
             <TextInput
               style={styles.codeInput}
-              placeholder="e.g. AB3K7P"
+              placeholder="AB3K7P"
               placeholderTextColor={colors.textMuted}
               autoCapitalize="characters"
               maxLength={10}
@@ -308,7 +336,10 @@ export default function GroupsScreen() {
               onSubmitEditing={handleJoinSubmit}
             />
             <View style={styles.modalBtns}>
-              <Pressable onPress={() => setJoinVisible(false)} style={styles.cancelBtn}>
+              <Pressable
+                onPress={() => setJoinVisible(false)}
+                style={styles.cancelBtn}
+              >
                 <Text style={styles.cancelText}>Cancel</Text>
               </Pressable>
               <Pressable onPress={handleJoinSubmit} style={styles.confirmBtn}>
@@ -328,8 +359,9 @@ const makeStyles = (colors: ThemeColors) =>
     topActions: {
       flexDirection: 'row',
       gap: 10,
-      padding: 16,
-      paddingBottom: 8,
+      paddingHorizontal: 18,
+      paddingTop: 4,
+      paddingBottom: 10,
     },
     primaryBtn: {
       flex: 1,
@@ -338,37 +370,60 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       gap: 6,
       backgroundColor: colors.primary,
-      paddingVertical: 12,
-      borderRadius: 12,
+      paddingVertical: 14,
+      borderRadius: 999,
     },
-    primaryBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
-    secondaryBtn: {
+    primaryBtnText: {
+      color: colors.onPrimary,
+      fontWeight: '800',
+      fontSize: 14,
+    },
+    dashedBtn: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
-      backgroundColor: colors.primarySoft,
-      paddingVertical: 12,
-      borderRadius: 12,
-    },
-    secondaryBtnText: { color: colors.primaryDark, fontWeight: '700', fontSize: 14 },
-    list: { padding: 16, paddingTop: 8, gap: 12 },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: 16,
-      borderWidth: 1,
+      paddingVertical: 14,
+      borderRadius: 999,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
       borderColor: colors.border,
+    },
+    dashedBtnText: {
+      color: colors.text,
+      fontWeight: '700',
+      fontSize: 14,
+    },
+    list: {
+      paddingHorizontal: 18,
+      paddingTop: 6,
+      paddingBottom: 36,
+      gap: 3.5,
+    },
+    card: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
       padding: 16,
-      gap: 10,
+      gap: 14,
     },
     cardSelected: {
-      borderColor: colors.primary,
-      borderWidth: 1.5,
-      backgroundColor: colors.primarySoft,
+      backgroundColor: colors.surfaceAlt,
     },
     cardDimmed: {
-      opacity: 0.5,
+      opacity: 0.45,
+    },
+    leadingCircle: {
+      width: 46,
+      height: 46,
+      borderRadius: 23,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    leadingCircleSelected: {
+      backgroundColor: colors.primary,
     },
     cardHeader: {
       flexDirection: 'row',
@@ -376,81 +431,122 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
       gap: 8,
     },
-    checkBadge: {
-      width: 24,
-      height: 24,
-      borderRadius: 12,
-      backgroundColor: colors.bg,
-      borderWidth: 1.5,
-      borderColor: colors.border,
-      alignItems: 'center',
-      justifyContent: 'center',
+    groupName: {
+      fontSize: 17,
+      fontWeight: '800',
+      letterSpacing: -0.2,
+      color: colors.text,
+      flex: 1,
     },
-    checkBadgeSelected: {
-      backgroundColor: colors.primary,
-      borderColor: colors.primary,
-    },
-    groupName: { fontSize: 18, fontWeight: '800', color: colors.text, flex: 1 },
     roleBadge: {
       backgroundColor: colors.surfaceAlt,
       borderRadius: 999,
       paddingHorizontal: 10,
       paddingVertical: 3,
     },
-    roleText: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
-    metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    pill: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-      backgroundColor: colors.bg,
-      borderRadius: 999,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderWidth: 1,
-      borderColor: colors.border,
+    roleText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.textMuted,
     },
-    pillText: { fontSize: 12, fontWeight: '600', color: colors.text },
-    shareLine: { fontSize: 13, color: colors.textMuted },
-    empty: { alignItems: 'center', paddingVertical: 56, paddingHorizontal: 28, gap: 8 },
-    emptyTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
-    emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center', lineHeight: 20 },
+    shareLine: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.textMuted,
+    },
+    shareSub: {
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    empty: {
+      alignItems: 'center',
+      paddingVertical: 60,
+      paddingHorizontal: 28,
+      gap: 10,
+    },
+    emptyCircle: {
+      width: 58,
+      height: 58,
+      borderRadius: 29,
+      backgroundColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    emptyTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    emptyText: {
+      fontSize: 14,
+      color: colors.textMuted,
+      textAlign: 'center',
+      lineHeight: 20,
+    },
     modalBackdrop: {
       flex: 1,
       backgroundColor: colors.overlay,
-      justifyContent: 'center',
-      padding: 20,
+      justifyContent: 'flex-end',
     },
-    modalCard: {
+    modalSheet: {
       backgroundColor: colors.surface,
-      borderRadius: 18,
-      padding: 20,
-      gap: 12,
-      borderWidth: 1,
-      borderColor: colors.border,
+      borderTopLeftRadius: 30,
+      borderTopRightRadius: 30,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 28,
+      gap: 14,
     },
-    modalTitle: { fontSize: 19, fontWeight: '800', color: colors.text },
-    modalSub: { fontSize: 13, color: colors.textMuted },
-    codeInput: {
-      borderWidth: 1.5,
-      borderColor: colors.primary,
-      borderRadius: 12,
-      padding: 12,
-      fontSize: 22,
+    modalTitle: {
+      fontSize: 24,
       fontWeight: '800',
-      letterSpacing: 4,
+      letterSpacing: -0.5,
+      color: colors.text,
+    },
+    modalSub: {
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    codeInput: {
+      borderRadius: 20,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      fontSize: 24,
+      fontWeight: '800',
+      letterSpacing: 5,
       textAlign: 'center',
       color: colors.text,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.surfaceLow,
     },
-    modalBtns: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10 },
-    cancelBtn: { paddingHorizontal: 14, paddingVertical: 10 },
-    cancelText: { color: colors.textMuted, fontWeight: '600' },
+    modalBtns: {
+      flexDirection: 'row',
+      gap: 10,
+    },
+    cancelBtn: {
+      paddingHorizontal: 20,
+      paddingVertical: 14,
+      borderRadius: 999,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cancelText: {
+      color: colors.textMuted,
+      fontWeight: '700',
+    },
     confirmBtn: {
+      flex: 1,
       backgroundColor: colors.primary,
-      borderRadius: 10,
-      paddingHorizontal: 18,
-      paddingVertical: 10,
+      borderRadius: 999,
+      paddingVertical: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    confirmText: { color: '#FFFFFF', fontWeight: '700' },
+    confirmText: {
+      color: colors.onPrimary,
+      fontWeight: '800',
+      fontSize: 15,
+    },
   });

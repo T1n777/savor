@@ -53,11 +53,17 @@ export function createMemoryStorage(): SyncKeyValueStorage {
 
 export type VideoQualityPreference = '720p' | 'original';
 export type ThemeModePreference = 'system' | 'light' | 'dark';
+export type ThemeAccentPreference =
+  | 'monochrome'
+  | 'terracotta'
+  | 'sage'
+  | 'lavender';
 
 export const PREF_KEYS = {
   videoQuality: 'pref_video_quality',
   notificationsEnabled: 'pref_notifications_enabled',
   themeMode: 'pref_theme_mode',
+  themeAccent: 'pref_theme_accent',
   lastSyncedAt: 'sync_last_synced_at',
   uploadQueue: 'upload_queue_v1',
   recipeDraftPrefix: 'draft_recipe_',
@@ -71,6 +77,23 @@ export function getThemeModePref(): ThemeModePreference {
 
 export function setThemeModePref(mode: ThemeModePreference): void {
   kvStorage.setItem(PREF_KEYS.themeMode, mode);
+}
+
+export function getThemeAccentPref(): ThemeAccentPreference {
+  const raw = kvStorage.getItem(PREF_KEYS.themeAccent);
+  if (
+    raw === 'monochrome' ||
+    raw === 'terracotta' ||
+    raw === 'sage' ||
+    raw === 'lavender'
+  ) {
+    return raw;
+  }
+  return 'monochrome';
+}
+
+export function setThemeAccentPref(accent: ThemeAccentPreference): void {
+  kvStorage.setItem(PREF_KEYS.themeAccent, accent);
 }
 
 export function getVideoQualityPref(): VideoQualityPreference {

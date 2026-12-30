@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { M3SegmentedRow, M3SheetHandle } from '@/components/M3Primitives';
 import type { SectionAction } from '@/services/sectionReducer';
 import type {
   IngredientItem,
@@ -26,6 +27,12 @@ interface SectionEditorProps {
   dispatch: (action: SectionAction) => void;
   availableMedia: RecipeMedia[];
 }
+
+const KIND_OPTIONS: Array<{ value: SectionKind; label: string }> = [
+  { value: 'ingredients', label: 'List' },
+  { value: 'steps', label: 'Steps' },
+  { value: 'text', label: 'Notes' },
+];
 
 export function SectionEditor({
   sections,
@@ -66,53 +73,62 @@ export function SectionEditor({
       {sections.map((section, sIdx) => (
         <View key={section.id} style={styles.card}>
           <View style={styles.cardHeader}>
-            <TextInput
-              style={styles.sectionTitleInput}
-              value={section.title}
-              onChangeText={(title) =>
-                dispatch({ type: 'renameSection', sectionId: section.id, title })
-              }
-              placeholder="Section name"
-              placeholderTextColor={colors.textMuted}
-            />
+            <View style={{ flex: 1 }}>
+              <TextInput
+                style={styles.sectionTitleInput}
+                value={section.title}
+                onChangeText={(title) =>
+                  dispatch({ type: 'renameSection', sectionId: section.id, title })
+                }
+                placeholder="Section name"
+                placeholderTextColor={colors.textMuted}
+              />
+              <Text style={styles.kindBadge}>
+                {section.kind === 'ingredients'
+                  ? 'INGREDIENT LIST'
+                  : section.kind === 'steps'
+                    ? 'STEP-BY-STEP'
+                    : 'NOTES'}
+              </Text>
+            </View>
+
             <View style={styles.headerActions}>
               <Pressable
                 onPress={() =>
                   dispatch({ type: 'moveSection', sectionId: section.id, direction: 'up' })
                 }
                 disabled={sIdx === 0}
-                style={sIdx === 0 ? styles.iconDisabled : undefined}
+                style={[styles.circleAction, sIdx === 0 && styles.iconDisabled]}
                 hitSlop={6}
               >
-                <Ionicons name="arrow-up" size={18} color={colors.textMuted} />
+                <Ionicons name="arrow-up" size={16} color={colors.text} />
               </Pressable>
               <Pressable
                 onPress={() =>
                   dispatch({ type: 'moveSection', sectionId: section.id, direction: 'down' })
                 }
                 disabled={sIdx === sections.length - 1}
-                style={sIdx === sections.length - 1 ? styles.iconDisabled : undefined}
+                style={[
+                  styles.circleAction,
+                  sIdx === sections.length - 1 && styles.iconDisabled,
+                ]}
                 hitSlop={6}
               >
-                <Ionicons name="arrow-down" size={18} color={colors.textMuted} />
+                <Ionicons name="arrow-down" size={16} color={colors.text} />
               </Pressable>
-              <Pressable onPress={() => confirmDeleteSection(section)} hitSlop={6}>
-                <Ionicons name="trash-outline" size={18} color={colors.danger} />
+              <Pressable
+                onPress={() => confirmDeleteSection(section)}
+                style={[styles.circleAction, styles.circleActionDanger]}
+                hitSlop={6}
+              >
+                <Ionicons name="trash-outline" size={16} color={colors.danger} />
               </Pressable>
             </View>
           </View>
 
-          <Text style={styles.kindBadge}>
-            {section.kind === 'ingredients'
-              ? 'Ingredient list'
-              : section.kind === 'steps'
-                ? 'Step-by-step instructions'
-                : 'Free-form notes'}
-          </Text>
-
           {section.kind === 'ingredients'
             ? (section.items as IngredientItem[]).map((item, idx) => (
-                <View key={idx} style={styles.ingredientBlock}>
+                <View key={idx} style={styles.itemTile}>
                   <View style={styles.row}>
                     <TextInput
                       style={[styles.input, { flex: 1 }]}
@@ -146,15 +162,16 @@ export function SectionEditor({
                       onPress={() =>
                         dispatch({ type: 'removeItem', sectionId: section.id, itemIndex: idx })
                       }
+                      style={styles.smallRemoveBtn}
                       hitSlop={6}
                     >
-                      <Ionicons name="close-circle-outline" size={20} color={colors.textMuted} />
+                      <Ionicons name="close" size={16} color={colors.textMuted} />
                     </Pressable>
                   </View>
                   <View style={styles.row}>
                     <TextInput
                       style={[styles.input, { flex: 2 }]}
-                      placeholder="Ingredient name (e.g. Toor dal)"
+                      placeholder="Ingredient (e.g. Toor dal)"
                       placeholderTextColor={colors.textMuted}
                       value={item.name}
                       onChangeText={(name) =>
@@ -168,7 +185,7 @@ export function SectionEditor({
                     />
                     <TextInput
                       style={[styles.input, { flex: 1.2 }]}
-                      placeholder="Note (soaked)"
+                      placeholder="Note"
                       placeholderTextColor={colors.textMuted}
                       value={item.note ?? ''}
                       onChangeText={(note) =>
@@ -187,9 +204,11 @@ export function SectionEditor({
 
           {section.kind === 'steps'
             ? (section.items as StepItem[]).map((step, idx) => (
-                <View key={idx} style={styles.stepBlock}>
+                <View key={idx} style={styles.itemTile}>
                   <View style={styles.stepHeaderRow}>
-                    <Text style={styles.stepLabel}>Step {idx + 1}</Text>
+                    <View style={styles.stepNumPill}>
+                      <Text style={styles.stepLabel}>Step {idx + 1}</Text>
+                    </View>
                     <View style={styles.headerActions}>
                       <Pressable
                         onPress={() =>
@@ -225,9 +244,10 @@ export function SectionEditor({
                         onPress={() =>
                           dispatch({ type: 'removeItem', sectionId: section.id, itemIndex: idx })
                         }
+                        style={styles.smallRemoveBtn}
                         hitSlop={6}
                       >
-                        <Ionicons name="close-circle-outline" size={20} color={colors.textMuted} />
+                        <Ionicons name="close" size={16} color={colors.textMuted} />
                       </Pressable>
                     </View>
                   </View>
@@ -251,7 +271,7 @@ export function SectionEditor({
                   <View style={styles.row}>
                     <Ionicons name="timer-outline" size={16} color={colors.textMuted} />
                     <TextInput
-                      style={[styles.input, { width: 120 }]}
+                      style={[styles.input, { width: 130 }]}
                       placeholder="Timer (mins)"
                       placeholderTextColor={colors.textMuted}
                       keyboardType="numeric"
@@ -291,12 +311,12 @@ export function SectionEditor({
                               <Ionicons
                                 name={m.type === 'video' ? 'videocam' : 'image'}
                                 size={13}
-                                color={linked ? '#FFFFFF' : colors.textMuted}
+                                color={linked ? colors.onPrimary : colors.textMuted}
                               />
                               <Text
                                 style={[
                                   styles.mediaChipText,
-                                  linked && { color: '#FFFFFF' },
+                                  linked && { color: colors.onPrimary },
                                 ]}
                               >
                                 {m.type === 'video' ? `Video ${mIdx + 1}` : `Photo ${mIdx + 1}`}
@@ -333,9 +353,10 @@ export function SectionEditor({
                     onPress={() =>
                       dispatch({ type: 'removeItem', sectionId: section.id, itemIndex: idx })
                     }
+                    style={styles.smallRemoveBtn}
                     hitSlop={6}
                   >
-                    <Ionicons name="close-circle-outline" size={20} color={colors.textMuted} />
+                    <Ionicons name="close" size={16} color={colors.textMuted} />
                   </Pressable>
                 </View>
               ))
@@ -345,7 +366,7 @@ export function SectionEditor({
             style={styles.addItemBtn}
             onPress={() => dispatch({ type: 'addItem', sectionId: section.id })}
           >
-            <Ionicons name="add" size={18} color={colors.primary} />
+            <Ionicons name="add" size={18} color={colors.onPrimarySoft} />
             <Text style={styles.addItemText}>
               {section.kind === 'ingredients'
                 ? 'Add ingredient'
@@ -358,39 +379,32 @@ export function SectionEditor({
       ))}
 
       <Pressable style={styles.addSectionBtn} onPress={() => setAddVisible(true)}>
-        <Ionicons name="add-circle-outline" size={20} color={colors.primary} />
+        <Ionicons name="add" size={19} color={colors.text} />
         <Text style={styles.addSectionText}>Add custom section</Text>
       </Pressable>
 
-      <Modal visible={addVisible} transparent animationType="fade" onRequestClose={() => setAddVisible(false)}>
+      <Modal
+        visible={addVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setAddVisible(false)}
+      >
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <View style={styles.modalSheet}>
+            <M3SheetHandle />
             <Text style={styles.modalTitle}>New Section</Text>
             <TextInput
-              style={styles.input}
+              style={styles.sheetInput}
               placeholder="e.g. Tadka, Spice Paste, Serving Tips"
               placeholderTextColor={colors.textMuted}
               value={newTitle}
               onChangeText={setNewTitle}
             />
-            <View style={styles.kindPicker}>
-              {(['ingredients', 'steps', 'text'] as SectionKind[]).map((k) => (
-                <Pressable
-                  key={k}
-                  onPress={() => setNewKind(k)}
-                  style={[styles.kindOption, newKind === k && styles.kindOptionActive]}
-                >
-                  <Text
-                    style={[
-                      styles.kindOptionText,
-                      newKind === k && { color: '#FFFFFF' },
-                    ]}
-                  >
-                    {k === 'ingredients' ? 'List' : k === 'steps' ? 'Steps' : 'Notes'}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <M3SegmentedRow
+              options={KIND_OPTIONS}
+              value={newKind}
+              onChange={setNewKind}
+            />
             <View style={styles.modalBtns}>
               <Pressable style={styles.cancelBtn} onPress={() => setAddVisible(false)}>
                 <Text style={styles.cancelText}>Cancel</Text>
@@ -409,83 +423,104 @@ export function SectionEditor({
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
-      gap: 14,
+      gap: 12,
     },
     card: {
       backgroundColor: colors.surface,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 14,
+      borderRadius: 26,
+      padding: 16,
       gap: 10,
     },
     cardHeader: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: 10,
     },
     sectionTitleInput: {
-      flex: 1,
-      fontSize: 17,
+      fontSize: 20,
       fontWeight: '800',
+      letterSpacing: -0.3,
       color: colors.text,
       paddingVertical: 2,
     },
     headerActions: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
+      gap: 6,
+    },
+    circleAction: {
+      width: 34,
+      height: 34,
+      borderRadius: 17,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    circleActionDanger: {
+      backgroundColor: colors.dangerSoft,
     },
     iconDisabled: {
       opacity: 0.3,
     },
     kindBadge: {
-      fontSize: 11,
-      fontWeight: '600',
+      fontSize: 10,
+      fontWeight: '800',
       color: colors.textMuted,
-      textTransform: 'uppercase',
-      letterSpacing: 0.6,
-      marginTop: -6,
+      letterSpacing: 1,
     },
-    ingredientBlock: {
-      gap: 6,
-      paddingBottom: 8,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
-    },
-    stepBlock: {
-      gap: 6,
-      paddingBottom: 10,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
+    itemTile: {
+      gap: 8,
+      padding: 12,
+      borderRadius: 18,
+      backgroundColor: colors.surfaceLow,
     },
     stepHeaderRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
     },
+    stepNumPill: {
+      backgroundColor: colors.surfaceAlt,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+    },
     stepLabel: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: colors.primaryDark,
+      fontSize: 12,
+      fontWeight: '800',
+      color: colors.text,
     },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
     },
+    smallRemoveBtn: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     input: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 10,
-      paddingHorizontal: 10,
-      paddingVertical: 8,
-      backgroundColor: colors.bg,
+      borderRadius: 14,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      backgroundColor: colors.surface,
       color: colors.text,
       fontSize: 14,
     },
+    sheetInput: {
+      borderRadius: 18,
+      paddingHorizontal: 16,
+      paddingVertical: 13,
+      backgroundColor: colors.surfaceLow,
+      color: colors.text,
+      fontSize: 15,
+    },
     multiline: {
-      minHeight: 62,
+      minHeight: 64,
       textAlignVertical: 'top',
     },
     mediaTagRow: {
@@ -496,34 +531,31 @@ const makeStyles = (colors: ThemeColors) =>
     mediaChip: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
+      gap: 5,
+      paddingHorizontal: 11,
+      paddingVertical: 6,
       borderRadius: 999,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.bg,
+      backgroundColor: colors.surface,
     },
     mediaChipActive: {
       backgroundColor: colors.primary,
-      borderColor: colors.primaryDark,
     },
     mediaChipText: {
       fontSize: 12,
       color: colors.text,
-      fontWeight: '600',
+      fontWeight: '700',
     },
     addItemBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 6,
-      paddingVertical: 9,
-      borderRadius: 10,
+      paddingVertical: 11,
+      borderRadius: 999,
       backgroundColor: colors.primarySoft,
     },
     addItemText: {
-      color: colors.primaryDark,
+      color: colors.onPrimarySoft,
       fontSize: 13,
       fontWeight: '700',
     },
@@ -532,80 +564,65 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
-      paddingVertical: 13,
-      borderRadius: 14,
+      paddingVertical: 15,
+      borderRadius: 999,
       borderWidth: 1.5,
       borderStyle: 'dashed',
-      borderColor: colors.primary,
-      backgroundColor: colors.surface,
+      borderColor: colors.border,
     },
     addSectionText: {
-      color: colors.primaryDark,
-      fontSize: 15,
+      color: colors.text,
+      fontSize: 14,
       fontWeight: '700',
     },
     modalBackdrop: {
       flex: 1,
       backgroundColor: colors.overlay,
-      justifyContent: 'center',
-      padding: 20,
+      justifyContent: 'flex-end',
     },
-    modalCard: {
+    modalSheet: {
       backgroundColor: colors.surface,
-      borderRadius: 18,
-      padding: 20,
-      gap: 14,
-      borderWidth: 1,
-      borderColor: colors.border,
+      borderTopLeftRadius: 30,
+      borderTopRightRadius: 30,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 28,
+      gap: 16,
     },
     modalTitle: {
-      fontSize: 18,
+      fontSize: 22,
       fontWeight: '800',
-      color: colors.text,
-    },
-    kindPicker: {
-      flexDirection: 'row',
-      gap: 8,
-    },
-    kindOption: {
-      flex: 1,
-      paddingVertical: 10,
-      borderRadius: 10,
-      borderWidth: 1,
-      borderColor: colors.border,
-      alignItems: 'center',
-      backgroundColor: colors.bg,
-    },
-    kindOptionActive: {
-      backgroundColor: colors.primary,
-      borderColor: colors.primaryDark,
-    },
-    kindOptionText: {
-      fontSize: 13,
-      fontWeight: '700',
       color: colors.text,
     },
     modalBtns: {
       flexDirection: 'row',
-      justifyContent: 'flex-end',
       gap: 10,
     },
     cancelBtn: {
-      paddingHorizontal: 14,
-      paddingVertical: 10,
+      paddingHorizontal: 20,
+      paddingVertical: 13,
+      borderRadius: 999,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     cancelText: {
       color: colors.textMuted,
-      fontWeight: '600',
+      fontWeight: '700',
     },
     confirmBtn: {
+      flex: 1,
       backgroundColor: colors.primary,
-      borderRadius: 10,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
+      borderRadius: 999,
+      paddingVertical: 13,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     confirmText: {
-      color: '#FFFFFF',
-      fontWeight: '700',
+      color: colors.onPrimary,
+      fontWeight: '800',
+      fontSize: 15,
     },
   });

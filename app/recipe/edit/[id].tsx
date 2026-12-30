@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
@@ -35,6 +35,7 @@ import { QUERY_KEYS } from '@/services/syncService';
 import { uploadQueue, type EnqueueMediaInput } from '@/services/uploadQueue';
 import { DietBadge } from '@/components/DietBadge';
 import { DietSelector } from '@/components/DietSelector';
+import { M3ScreenHeader } from '@/components/M3Primitives';
 import { SectionEditor } from '@/components/SectionEditor';
 import { TagPickerModal } from '@/components/TagPickerModal';
 import {
@@ -47,7 +48,12 @@ import {
   type RecipeMedia,
   type RecipeSection,
 } from '@/types/domain';
-import { useTheme, withAlpha, type ThemeColors } from '@/lib/theme';
+import {
+  getM3GroupRadius,
+  useTheme,
+  withAlpha,
+  type ThemeColors,
+} from '@/lib/theme';
 
 type PendingLocalMedia = Omit<EnqueueMediaInput, 'recipeId'> & { tempId: string };
 
@@ -157,7 +163,6 @@ export default function RecipeEditorScreen() {
   useEffect(() => {
     submittedRef.current = false;
     setConflict(false);
-    // Clean up legacy draft key that previously re-saved submitted recipes.
     kvStorage.removeItem(LEGACY_NEW_DRAFT_KEY);
 
     if (isNew) {
@@ -168,7 +173,6 @@ export default function RecipeEditorScreen() {
       setPendingMedia([]);
       setExpectedVersion(null);
 
-      // Check if an interrupted unsaved draft exists, without pre-filling the form automatically.
       const rawDraft = kvStorage.getItem(NEW_DRAFT_KEY);
       if (rawDraft) {
         try {
@@ -202,7 +206,6 @@ export default function RecipeEditorScreen() {
     setRecoverableDraft(null);
   }, [id, isNew, reset]);
 
-  // Hydrate existing recipe when editing an existing recipe ID.
   useEffect(() => {
     if (isNew || !existing || hydrated) return;
 
@@ -229,7 +232,6 @@ export default function RecipeEditorScreen() {
     }
   }, [isNew, existing, hydrated, reset, userId]);
 
-  // Autosave unsaved work-in-progress for new recipes ONLY while unsubmitted and non-empty.
   const watchedForm = useWatch({ control });
   useEffect(() => {
     if (!isNew || !hydrated || submittedRef.current) return;
@@ -345,7 +347,6 @@ export default function RecipeEditorScreen() {
         },
       );
 
-      // Mark submitted BEFORE clearing draft or updating state so autosave never re-writes it!
       submittedRef.current = true;
       if (isNew) {
         kvStorage.removeItem(NEW_DRAFT_KEY);
@@ -353,7 +354,6 @@ export default function RecipeEditorScreen() {
         setRecoverableDraft(null);
       }
 
-      // Persist manual group picks if author.
       if (isOwner && !(isCopy || values.is_private)) {
         const pickableGroups = myGroups.filter(
           (g) => g.my_share_mode === 'manual' || g.my_share_mode === 'tags',
@@ -365,7 +365,6 @@ export default function RecipeEditorScreen() {
         );
       }
 
-      // Enqueue any selected photos/videos for resumable background upload.
       for (const m of pendingMedia) {
         uploadQueue.enqueue({
           recipeId: result.id,
@@ -380,7 +379,6 @@ export default function RecipeEditorScreen() {
         });
       }
 
-      // Reset local form back to an empty slate so cached route instances are clean too.
       if (isNew) {
         reset(makeEmptyFormValues());
         dispatchSections({ type: 'replaceAll', sections: createDefaultSections() });
@@ -434,8 +432,11 @@ export default function RecipeEditorScreen() {
 
   if (!isNew && isLoading) {
     return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color={colors.primary} />
+      <View style={styles.container}>
+        <M3ScreenHeader title="Edit Recipe" onBack={() => router.back()} compact />
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.primary} />
+        </View>
       </View>
     );
   }
@@ -448,11 +449,22 @@ export default function RecipeEditorScreen() {
     ? myTags.filter((t) => selectedTagIds.includes(t.id))
     : existing?.tags ?? [];
 
+  const privacyTileCount = manualGroups.length > 0 && !isCopy ? 3 : 2;
+
   return (
-    <>
-      <Stack.Screen options={{ title: isNew ? 'New Recipe' : 'Edit Recipe' }} />
+    <View style={styles.container}>
+      <M3ScreenHeader
+        title={isNew ? 'New Recipe' : 'Edit Recipe'}
+        subtitle={
+          isNew
+            ? 'Add photos, videos, ingredients, and custom sections'
+            : existing?.title ?? ''
+        }
+        onBack={() => router.back()}
+        compact
+      />
+
       <ScrollView
-        style={styles.container}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
@@ -486,16 +498,16 @@ export default function RecipeEditorScreen() {
 
         {!isOwner ? (
           <View style={styles.collabNotice}>
-            <Ionicons name="people-outline" size={16} color={colors.info} />
+            <Ionicons name="people-outline" size={18} color={colors.info} />
             <Text style={styles.collabNoticeText}>
-              Editing {existing?.owner_name}&apos;s recipe. Diet, categories, privacy, and delete are restricted to the author.
+              Editing {existing?.owner_name}&apos;s recipe. Diet, categories, privacy, and delete stay with the author.
             </Text>
           </View>
         ) : null}
 
-        {/* Title & description */}
+        {/* Title & Details */}
         <View style={styles.card}>
-          <Text style={styles.label}>Recipe Title *</Text>
+          <Text style={styles.eyebrow}>RECIPE TITLE *</Text>
           <Controller
             control={control}
             name="title"
@@ -511,13 +523,13 @@ export default function RecipeEditorScreen() {
           />
           {errors.title ? <Text style={styles.error}>{errors.title.message}</Text> : null}
 
-          <Text style={styles.label}>Short Description</Text>
+          <Text style={styles.eyebrow}>SHORT DESCRIPTION</Text>
           <Controller
             control={control}
             name="description"
             render={({ field: { onChange, value } }) => (
               <TextInput
-                style={[styles.input, { minHeight: 64, textAlignVertical: 'top' }]}
+                style={[styles.input, { minHeight: 68, textAlignVertical: 'top' }]}
                 placeholder="Optional story, aroma, or serving notes..."
                 placeholderTextColor={colors.textMuted}
                 multiline
@@ -528,8 +540,8 @@ export default function RecipeEditorScreen() {
           />
 
           <View style={styles.metaInputs}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.smallLabel}>Servings</Text>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={styles.eyebrow}>SERVINGS</Text>
               <Controller
                 control={control}
                 name="servings"
@@ -545,8 +557,8 @@ export default function RecipeEditorScreen() {
                 )}
               />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.smallLabel}>Prep (min)</Text>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={styles.eyebrow}>PREP (MIN)</Text>
               <Controller
                 control={control}
                 name="prep_minutes"
@@ -562,8 +574,8 @@ export default function RecipeEditorScreen() {
                 )}
               />
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.smallLabel}>Cook (min)</Text>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={styles.eyebrow}>COOK (MIN)</Text>
               <Controller
                 control={control}
                 name="cook_minutes"
@@ -598,7 +610,7 @@ export default function RecipeEditorScreen() {
             />
           ) : (
             <View style={styles.readOnlyRow}>
-              <Text style={styles.label}>Diet (author only)</Text>
+              <Text style={styles.eyebrow}>DIET (AUTHOR ONLY)</Text>
               {existing ? <DietBadge diet={existing.diet} /> : null}
             </View>
           )}
@@ -606,18 +618,18 @@ export default function RecipeEditorScreen() {
 
         {/* Photos & Videos */}
         <View style={styles.card}>
-          <Text style={styles.label}>Photos & Videos (any length)</Text>
+          <Text style={styles.eyebrow}>PHOTOS & VIDEOS (ANY LENGTH)</Text>
           <View style={styles.mediaBtns}>
             <Pressable style={styles.mediaBtn} onPress={() => void pickFromLibrary()}>
-              <Ionicons name="images-outline" size={18} color={colors.primaryDark} />
+              <Ionicons name="images-outline" size={18} color={colors.onPrimarySoft} />
               <Text style={styles.mediaBtnText}>Gallery</Text>
             </Pressable>
             <Pressable style={styles.mediaBtn} onPress={() => void captureCamera('image')}>
-              <Ionicons name="camera-outline" size={18} color={colors.primaryDark} />
+              <Ionicons name="camera-outline" size={18} color={colors.onPrimarySoft} />
               <Text style={styles.mediaBtnText}>Photo</Text>
             </Pressable>
             <Pressable style={styles.mediaBtn} onPress={() => void captureCamera('video')}>
-              <Ionicons name="videocam-outline" size={18} color={colors.primaryDark} />
+              <Ionicons name="videocam-outline" size={18} color={colors.onPrimarySoft} />
               <Text style={styles.mediaBtnText}>Video</Text>
             </Pressable>
           </View>
@@ -637,6 +649,7 @@ export default function RecipeEditorScreen() {
                   await deleteRecipeMedia(m.id);
                   await qc.invalidateQueries({ queryKey: QUERY_KEYS.recipeDetail(id!) });
                 }}
+                hitSlop={6}
               >
                 <Ionicons name="trash-outline" size={18} color={colors.danger} />
               </Pressable>
@@ -657,6 +670,7 @@ export default function RecipeEditorScreen() {
                 onPress={() =>
                   setPendingMedia((prev) => prev.filter((x) => x.tempId !== p.tempId))
                 }
+                hitSlop={6}
               >
                 <Ionicons name="close-circle-outline" size={18} color={colors.textMuted} />
               </Pressable>
@@ -667,10 +681,13 @@ export default function RecipeEditorScreen() {
         {/* Categories */}
         <View style={styles.card}>
           <View style={styles.readOnlyRow}>
-            <Text style={styles.label}>Categories</Text>
+            <Text style={styles.eyebrow}>CATEGORIES</Text>
             {isOwner ? (
-              <Pressable onPress={() => setTagModalOpen(true)}>
-                <Text style={styles.link}>Edit Categories</Text>
+              <Pressable
+                style={styles.editCatPill}
+                onPress={() => setTagModalOpen(true)}
+              >
+                <Text style={styles.editCatPillText}>Choose</Text>
               </Pressable>
             ) : null}
           </View>
@@ -681,8 +698,7 @@ export default function RecipeEditorScreen() {
                 style={[
                   styles.tagPill,
                   {
-                    borderColor: t.color,
-                    backgroundColor: withAlpha(t.color, isDark ? '33' : '16'),
+                    backgroundColor: withAlpha(t.color, isDark ? '3D' : '22'),
                   },
                 ]}
               >
@@ -705,59 +721,75 @@ export default function RecipeEditorScreen() {
           availableMedia={readyExistingMedia}
         />
 
-        {/* Author-only Privacy, Edit Lock & Manual Group Picks */}
+        {/* Privacy & Sharing as M3 Connected Stack */}
         {isOwner ? (
-          <View style={styles.card}>
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>Private (never share)</Text>
-                <Text style={styles.muted}>
-                  {isCopy
-                    ? 'Saved copies must stay private.'
-                    : 'Overrides all group sharing rules.'}
-                </Text>
+          <View style={styles.stackGroup}>
+            <View
+              style={[
+                styles.stackTile,
+                getM3GroupRadius(0, privacyTileCount, 26, 6),
+              ]}
+            >
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>Private (never share)</Text>
+                  <Text style={styles.muted}>
+                    {isCopy
+                      ? 'Saved copies must stay private.'
+                      : 'Overrides all group sharing rules.'}
+                  </Text>
+                </View>
+                <Controller
+                  control={control}
+                  name="is_private"
+                  render={({ field: { onChange, value } }) => (
+                    <Switch
+                      value={isCopy ? true : value}
+                      disabled={isCopy}
+                      onValueChange={onChange}
+                      trackColor={{ false: colors.surfaceHighest, true: colors.primary }}
+                      thumbColor={(isCopy ? true : value) ? colors.onPrimary : '#FFFFFF'}
+                    />
+                  )}
+                />
               </View>
-              <Controller
-                control={control}
-                name="is_private"
-                render={({ field: { onChange, value } }) => (
-                  <Switch
-                    value={isCopy ? true : value}
-                    disabled={isCopy}
-                    onValueChange={onChange}
-                    trackColor={{ false: colors.surfaceAlt, true: colors.primary }}
-                    thumbColor="#FFFFFF"
-                  />
-                )}
-              />
             </View>
 
-            <View style={styles.divider} />
-
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>Lock editing (only I can edit)</Text>
-                <Text style={styles.muted}>
-                  Stops other group members from editing even when allowed for the group.
-                </Text>
+            <View
+              style={[
+                styles.stackTile,
+                getM3GroupRadius(1, privacyTileCount, 26, 6),
+              ]}
+            >
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>Lock editing (only I can edit)</Text>
+                  <Text style={styles.muted}>
+                    Stops other group members from editing even when allowed for the group.
+                  </Text>
+                </View>
+                <Controller
+                  control={control}
+                  name="edit_locked"
+                  render={({ field: { onChange, value } }) => (
+                    <Switch
+                      value={value}
+                      onValueChange={onChange}
+                      trackColor={{ false: colors.surfaceHighest, true: colors.primary }}
+                      thumbColor={value ? colors.onPrimary : '#FFFFFF'}
+                    />
+                  )}
+                />
               </View>
-              <Controller
-                control={control}
-                name="edit_locked"
-                render={({ field: { onChange, value } }) => (
-                  <Switch
-                    value={value}
-                    onValueChange={onChange}
-                    trackColor={{ false: colors.surfaceAlt, true: colors.primary }}
-                    thumbColor="#FFFFFF"
-                  />
-                )}
-              />
             </View>
 
             {manualGroups.length > 0 && !isCopy ? (
-              <>
-                <View style={styles.divider} />
+              <View
+                style={[
+                  styles.stackTile,
+                  getM3GroupRadius(2, privacyTileCount, 26, 6),
+                ]}
+              >
                 <Text style={styles.rowTitle}>Hand-pick into groups</Text>
                 {manualGroups.map((g) => {
                   const picked = pickedGroupIds.includes(g.id);
@@ -771,16 +803,25 @@ export default function RecipeEditorScreen() {
                         )
                       }
                     >
-                      <Ionicons
-                        name={picked ? 'checkbox' : 'square-outline'}
-                        size={22}
-                        color={picked ? colors.primary : colors.textMuted}
-                      />
+                      <View
+                        style={[
+                          styles.checkCircle,
+                          picked && styles.checkCircleActive,
+                        ]}
+                      >
+                        {picked ? (
+                          <Ionicons
+                            name="checkmark"
+                            size={14}
+                            color={colors.onPrimary}
+                          />
+                        ) : null}
+                      </View>
                       <Text style={styles.mediaName}>{g.name}</Text>
                     </Pressable>
                   );
                 })}
-              </>
+              </View>
             ) : null}
           </View>
         ) : null}
@@ -797,6 +838,7 @@ export default function RecipeEditorScreen() {
 
         {!isNew && isOwner ? (
           <Pressable style={styles.deleteBtn} onPress={handleDelete}>
+            <Ionicons name="trash-outline" size={17} color={colors.onDangerContainer} />
             <Text style={styles.deleteBtnText}>Delete Recipe</Text>
           </Pressable>
         ) : null}
@@ -818,25 +860,23 @@ export default function RecipeEditorScreen() {
           return created;
         }}
       />
-    </>
+    </View>
   );
 }
 
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.bg },
-    content: { padding: 16, gap: 14, paddingBottom: 60 },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+    content: { paddingHorizontal: 18, paddingTop: 6, gap: 14, paddingBottom: 60 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     draftBanner: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
       backgroundColor: colors.infoSoft,
-      borderWidth: 1,
-      borderColor: colors.info,
-      borderRadius: 12,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
+      borderRadius: 22,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
     },
     draftBannerTitle: {
       fontSize: 12,
@@ -844,54 +884,59 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.info,
     },
     draftBannerSub: {
-      fontSize: 12,
+      fontSize: 13,
       color: colors.text,
     },
     draftRestoreBtn: {
-      backgroundColor: colors.info,
-      borderRadius: 8,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
+      backgroundColor: colors.primary,
+      borderRadius: 999,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
     },
     draftRestoreText: {
-      color: '#FFFFFF',
+      color: colors.onPrimary,
       fontSize: 12,
-      fontWeight: '700',
+      fontWeight: '800',
     },
     card: {
       backgroundColor: colors.surface,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 14,
+      borderRadius: 26,
+      padding: 16,
       gap: 10,
     },
-    label: { fontSize: 14, fontWeight: '700', color: colors.text },
-    smallLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted, marginBottom: 4 },
+    eyebrow: {
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 0.9,
+      color: colors.textMuted,
+    },
     input: {
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 9,
-      fontSize: 14,
-      backgroundColor: colors.bg,
+      borderRadius: 16,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      fontSize: 15,
+      backgroundColor: colors.surfaceLow,
       color: colors.text,
     },
-    metaInputs: { flexDirection: 'row', gap: 8 },
-    error: { fontSize: 12, color: colors.danger },
-    muted: { fontSize: 12, color: colors.textMuted },
-    link: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
+    metaInputs: { flexDirection: 'row', gap: 8, marginTop: 2 },
+    error: { fontSize: 12, color: colors.danger, fontWeight: '600' },
+    muted: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },
+    editCatPill: {
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 13,
+      paddingVertical: 6,
+      borderRadius: 999,
+    },
+    editCatPillText: { fontSize: 12, fontWeight: '800', color: colors.onPrimarySoft },
     readOnlyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     tagPill: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 5,
-      borderWidth: 1,
       borderRadius: 999,
-      paddingHorizontal: 10,
-      paddingVertical: 3,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
     },
     tagDot: { width: 7, height: 7, borderRadius: 4 },
     tagPillText: { fontSize: 12, fontWeight: '700', color: colors.text },
@@ -903,55 +948,78 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       gap: 6,
       backgroundColor: colors.primarySoft,
-      paddingVertical: 10,
-      borderRadius: 10,
+      paddingVertical: 12,
+      borderRadius: 999,
     },
-    mediaBtnText: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
-    mediaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+    mediaBtnText: { fontSize: 13, fontWeight: '700', color: colors.onPrimarySoft },
+    mediaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderRadius: 16,
+      backgroundColor: colors.surfaceLow,
+    },
     mediaName: { flex: 1, fontSize: 13, color: colors.text, fontWeight: '600' },
+    stackGroup: { gap: 3.5 },
+    stackTile: {
+      backgroundColor: colors.surface,
+      padding: 16,
+      gap: 10,
+    },
     switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    rowTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
-    divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-    pickRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+    rowTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
+    pickRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
+    checkCircle: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkCircleActive: {
+      backgroundColor: colors.primary,
+    },
     conflictBanner: {
       backgroundColor: colors.dangerSoft,
-      borderColor: colors.danger,
-      borderWidth: 1,
-      borderRadius: 12,
-      padding: 12,
-      gap: 8,
+      borderRadius: 22,
+      padding: 16,
+      gap: 10,
     },
     conflictText: { color: colors.danger, fontSize: 13, fontWeight: '700' },
     reloadBtn: {
-      backgroundColor: colors.danger,
-      borderRadius: 8,
-      paddingVertical: 8,
+      backgroundColor: colors.dangerContainer,
+      borderRadius: 999,
+      paddingVertical: 10,
       alignItems: 'center',
     },
-    reloadBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+    reloadBtnText: { color: colors.onDangerContainer, fontWeight: '800', fontSize: 13 },
     collabNotice: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: 10,
       backgroundColor: colors.infoSoft,
-      padding: 12,
-      borderRadius: 12,
+      padding: 14,
+      borderRadius: 22,
     },
-    collabNoticeText: { flex: 1, fontSize: 12, color: colors.info, fontWeight: '600' },
+    collabNoticeText: { flex: 1, fontSize: 12, color: colors.info, fontWeight: '600', lineHeight: 18 },
     saveBtn: {
       backgroundColor: colors.primary,
-      borderRadius: 14,
-      paddingVertical: 15,
+      borderRadius: 999,
+      paddingVertical: 16,
       alignItems: 'center',
     },
-    saveBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+    saveBtnText: { color: colors.onPrimary, fontSize: 16, fontWeight: '800' },
     deleteBtn: {
-      backgroundColor: colors.dangerSoft,
-      borderWidth: 1,
-      borderColor: colors.danger,
-      borderRadius: 14,
-      paddingVertical: 13,
+      flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.dangerContainer,
+      borderRadius: 999,
+      paddingVertical: 15,
     },
-    deleteBtnText: { color: colors.danger, fontSize: 15, fontWeight: '700' },
+    deleteBtnText: { color: colors.onDangerContainer, fontSize: 15, fontWeight: '800' },
   });

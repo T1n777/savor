@@ -9,8 +9,14 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { CategoryEditorForm } from '@/components/CategoryEditorModal';
+import { M3SheetHandle } from '@/components/M3Primitives';
 import type { Tag } from '@/types/domain';
-import { useTheme, withAlpha, type ThemeColors } from '@/lib/theme';
+import {
+  getM3GroupRadius,
+  useTheme,
+  withAlpha,
+  type ThemeColors,
+} from '@/lib/theme';
 
 interface TagPickerModalProps {
   visible: boolean;
@@ -53,19 +59,21 @@ export function TagPickerModal({
     >
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
+          <M3SheetHandle />
           <View style={styles.header}>
             <Text style={styles.title}>
-              {creatingMode ? 'New Category' : 'Select Categories'}
+              {creatingMode ? 'New Category' : 'Categories'}
             </Text>
             <Pressable
               onPress={() =>
                 creatingMode ? setCreatingMode(false) : handleClose()
               }
-              hitSlop={10}
+              style={styles.closeCircle}
+              hitSlop={8}
             >
               <Ionicons
                 name={creatingMode ? 'arrow-back' : 'close'}
-                size={24}
+                size={20}
                 color={colors.text}
               />
             </Pressable>
@@ -90,24 +98,28 @@ export function TagPickerModal({
                 onPress={() => setCreatingMode(true)}
               >
                 <Ionicons
-                  name="add-circle-outline"
-                  size={19}
-                  color={colors.primaryDark}
+                  name="add"
+                  size={18}
+                  color={colors.text}
                 />
                 <Text style={styles.newCategoryBtnText}>
-                  Create Custom Category (Emoji & Color)
+                  Create Custom Category
                 </Text>
               </Pressable>
 
-              <ScrollView style={styles.list}>
-                {tags.map((tag) => {
+              <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+                {tags.map((tag, idx) => {
                   const checked = selectedSet.has(tag.id);
                   const cleanEmoji = tag.emoji?.trim();
                   return (
                     <Pressable
                       key={tag.id}
                       onPress={() => onToggleTag(tag.id)}
-                      style={styles.tagRow}
+                      style={[
+                        styles.tagRow,
+                        getM3GroupRadius(idx, tags.length, 24, 6),
+                        checked && styles.tagRowSelected,
+                      ]}
                     >
                       <View
                         style={[
@@ -115,9 +127,8 @@ export function TagPickerModal({
                           {
                             backgroundColor: withAlpha(
                               tag.color,
-                              isDark ? '38' : '1E',
+                              isDark ? '3D' : '22',
                             ),
-                            borderColor: withAlpha(tag.color, '77'),
                           },
                         ]}
                       >
@@ -130,11 +141,20 @@ export function TagPickerModal({
                         )}
                       </View>
                       <Text style={styles.tagName}>{tag.name}</Text>
-                      <Ionicons
-                        name={checked ? 'checkbox' : 'square-outline'}
-                        size={22}
-                        color={checked ? colors.primary : colors.textMuted}
-                      />
+                      <View
+                        style={[
+                          styles.checkCircle,
+                          checked && styles.checkCircleActive,
+                        ]}
+                      >
+                        {checked ? (
+                          <Ionicons
+                            name="checkmark"
+                            size={15}
+                            color={colors.onPrimary}
+                          />
+                        ) : null}
+                      </View>
                     </Pressable>
                   );
                 })}
@@ -165,13 +185,13 @@ const makeStyles = (colors: ThemeColors) =>
     },
     sheet: {
       backgroundColor: colors.surface,
-      borderTopLeftRadius: 24,
-      borderTopRightRadius: 24,
-      padding: 20,
+      borderTopLeftRadius: 30,
+      borderTopRightRadius: 30,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 24,
       maxHeight: '88%',
-      gap: 12,
-      borderTopWidth: 1,
-      borderColor: colors.border,
+      gap: 14,
     },
     header: {
       flexDirection: 'row',
@@ -179,47 +199,61 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
     },
     title: {
-      fontSize: 18,
+      fontSize: 24,
       fontWeight: '800',
+      letterSpacing: -0.5,
       color: colors.text,
+    },
+    closeCircle: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.surfaceAlt,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     newCategoryBtn: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
-      paddingVertical: 11,
-      borderRadius: 12,
-      backgroundColor: colors.primarySoft,
-      borderWidth: 1,
-      borderColor: colors.primary,
+      paddingVertical: 13,
+      borderRadius: 999,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: colors.border,
     },
     newCategoryBtnText: {
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: '700',
-      color: colors.primaryDark,
+      color: colors.text,
     },
     list: {
-      maxHeight: 330,
+      maxHeight: 340,
+    },
+    listContent: {
+      gap: 3,
     },
     tagRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: 10,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
-      gap: 10,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      backgroundColor: colors.surfaceLow,
+      gap: 12,
+    },
+    tagRowSelected: {
+      backgroundColor: colors.surfaceAlt,
     },
     iconBadge: {
-      width: 34,
-      height: 34,
-      borderRadius: 10,
-      borderWidth: 1,
+      width: 38,
+      height: 38,
+      borderRadius: 14,
       alignItems: 'center',
       justifyContent: 'center',
     },
     emoji: {
-      fontSize: 17,
+      fontSize: 18,
     },
     dot: {
       width: 12,
@@ -232,6 +266,17 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.text,
       fontWeight: '700',
     },
+    checkCircle: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.surfaceHighest,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkCircleActive: {
+      backgroundColor: colors.primary,
+    },
     empty: {
       color: colors.textMuted,
       textAlign: 'center',
@@ -239,12 +284,12 @@ const makeStyles = (colors: ThemeColors) =>
     },
     doneBtn: {
       backgroundColor: colors.primary,
-      borderRadius: 12,
-      paddingVertical: 13,
+      borderRadius: 999,
+      paddingVertical: 15,
       alignItems: 'center',
     },
     doneBtnText: {
-      color: '#FFFFFF',
+      color: colors.onPrimary,
       fontSize: 15,
       fontWeight: '800',
     },

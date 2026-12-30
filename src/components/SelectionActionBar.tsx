@@ -42,11 +42,9 @@ export function SelectionActionBar({
             hitSlop={8}
             accessibilityLabel="Exit selection mode"
           >
-            <Ionicons name="close" size={20} color={colors.text} />
+            <Ionicons name="close" size={19} color={colors.text} />
           </Pressable>
-          <Text style={styles.countText}>
-            {selectedCount} selected
-          </Text>
+          <Text style={styles.countText}>{selectedCount} selected</Text>
         </View>
 
         {totalSelectableCount > 0 ? (
@@ -57,8 +55,8 @@ export function SelectionActionBar({
           >
             <Ionicons
               name={allSelected ? 'checkbox' : 'checkbox-outline'}
-              size={17}
-              color={colors.primaryDark}
+              size={16}
+              color={colors.onPrimarySoft}
             />
             <Text style={styles.selectAllText}>
               {allSelected ? 'Deselect All' : 'Select All'}
@@ -91,7 +89,11 @@ export function SelectionActionBar({
                 <Ionicons
                   name={action.icon}
                   size={16}
-                  color={isDestructive ? colors.danger : colors.primaryDark}
+                  color={
+                    isDestructive
+                      ? colors.onDangerContainer
+                      : colors.onPrimary
+                  }
                 />
                 <Text
                   style={[
@@ -115,12 +117,10 @@ const makeStyles = (colors: ThemeColors) =>
     container: {
       marginHorizontal: 16,
       marginTop: 10,
-      marginBottom: 4,
-      backgroundColor: colors.surface,
-      borderRadius: 16,
-      borderWidth: 1.5,
-      borderColor: colors.primary,
-      padding: 10,
+      marginBottom: 6,
+      backgroundColor: colors.surfaceAlt,
+      borderRadius: 24,
+      padding: 12,
       gap: 10,
     },
     topRow: {
@@ -132,18 +132,18 @@ const makeStyles = (colors: ThemeColors) =>
     leftGroup: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 8,
+      gap: 10,
     },
     closeBtn: {
-      width: 32,
-      height: 32,
-      borderRadius: 10,
-      backgroundColor: colors.surfaceAlt,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: colors.surfaceHighest,
       alignItems: 'center',
       justifyContent: 'center',
     },
     countText: {
-      fontSize: 15,
+      fontSize: 16,
       fontWeight: '800',
       color: colors.text,
     },
@@ -151,15 +151,15 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
-      paddingHorizontal: 11,
-      paddingVertical: 7,
-      borderRadius: 10,
-      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 999,
+      backgroundColor: colors.surfaceHighest,
     },
     selectAllText: {
       fontSize: 13,
       fontWeight: '700',
-      color: colors.primaryDark,
+      color: colors.onPrimarySoft,
     },
     actionsRow: {
       flexDirection: 'row',
@@ -169,27 +169,24 @@ const makeStyles = (colors: ThemeColors) =>
     actionBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 6,
-      paddingHorizontal: 13,
-      paddingVertical: 8,
-      borderRadius: 10,
-      backgroundColor: colors.primarySoft,
-      borderWidth: 1,
-      borderColor: colors.primary,
+      gap: 7,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 999,
+      backgroundColor: colors.primary,
     },
     actionBtnDestructive: {
-      backgroundColor: colors.dangerSoft,
-      borderColor: colors.danger,
+      backgroundColor: colors.dangerContainer,
     },
     actionBtnDisabled: {
-      opacity: 0.45,
+      opacity: 0.4,
     },
     actionText: {
       fontSize: 13,
-      fontWeight: '700',
-      color: colors.primaryDark,
+      fontWeight: '800',
+      color: colors.onPrimary,
     },
     actionTextDestructive: {
-      color: colors.danger,
+      color: colors.onDangerContainer,
     },
   });
