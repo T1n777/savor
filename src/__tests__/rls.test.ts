@@ -441,6 +441,36 @@ describe('Postgres RLS, sharing, editing & versioning (docs/PLAN.md §10)', () =
     expect(afterLeave).toBe(0);
   });
 
+  it('allows only the group owner to delete a group and revokes shared access cleanly', async () => {
+    const { groupId, code } = await createGroupAndInvite(db, MOM_ID, 'Weekend Club', 'any', 'everyone');
+    const rMom = await saveRecipe(db, MOM_ID, { title: 'Vada', diet: 'veg' });
+    await joinGroup(db, DAD_ID, code, 'all');
+
+    // Non-owner cannot delete the group
+    await asUser(db, DAD_ID, async (tx) => {
+      const del = await tx.query(`delete from public.groups where id = $1 returning id`, [groupId]);
+      expect(del.rows).toEqual([]);
+    });
+
+    // Dad still sees Mom's recipe before owner deletes group
+    expect(
+      await asUser(db, DAD_ID, async (tx) => (await tx.query(`select id from public.recipes where id = $1`, [rMom.id])).rows.length),
+    ).toBe(1);
+
+    // Owner deletes group -> cascades membership & immediately revokes Dad's access, while Mom keeps her recipe
+    await asUser(db, MOM_ID, async (tx) => {
+      const del = await tx.query(`delete from public.groups where id = $1 returning id`, [groupId]);
+      expect(del.rows).toEqual([{ id: groupId }]);
+    });
+
+    expect(
+      await asUser(db, DAD_ID, async (tx) => (await tx.query(`select id from public.recipes where id = $1`, [rMom.id])).rows.length),
+    ).toBe(0);
+    expect(
+      await asUser(db, MOM_ID, async (tx) => (await tx.query(`select id from public.recipes where id = $1`, [rMom.id])).rows.length),
+    ).toBe(1);
+  });
+
   it('queues R2 object keys only after the last referencing recipe/copy is deleted', async () => {
     const { code } = await createGroupAndInvite(db, MOM_ID, 'Family', 'any', 'everyone');
     await joinGroup(db, DAD_ID, code, 'all');

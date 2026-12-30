@@ -198,6 +198,11 @@ export async function updateGroupSettings(
   if (error) throw new Error(error.message);
 }
 
+export async function deleteGroup(groupId: string): Promise<void> {
+  const { error } = await supabase.from('groups').delete().eq('id', groupId);
+  if (error) throw new Error(error.message);
+}
+
 export async function createInvite(
   groupId: string,
   expiresDays = 7,

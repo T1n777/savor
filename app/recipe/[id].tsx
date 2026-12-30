@@ -13,7 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/authContext';
-import { copyRecipe, fetchRecipeDetail } from '@/services/recipeService';
+import { copyRecipe, deleteRecipe, fetchRecipeDetail } from '@/services/recipeService';
 import { getSignedMediaUrls } from '@/services/mediaService';
 import { QUERY_KEYS } from '@/services/syncService';
 import { DietBadge } from '@/components/DietBadge';
@@ -39,6 +39,7 @@ export default function RecipeDetailScreen() {
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [cookingOpen, setCookingOpen] = useState(false);
   const [copying, setCopying] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const { data: recipe, isLoading, error } = useQuery({
     queryKey: QUERY_KEYS.recipeDetail(id ?? ''),
@@ -75,6 +76,32 @@ export default function RecipeDetailScreen() {
     } finally {
       setCopying(false);
     }
+  }
+
+  function handleDeleteRecipe() {
+    if (!recipe) return;
+    Alert.alert(
+      `Delete "${recipe.title}"?`,
+      'This removes it for everyone. Members who saved a private copy will keep theirs.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            setDeleting(true);
+            try {
+              await deleteRecipe(recipe.id);
+              await qc.invalidateQueries({ queryKey: QUERY_KEYS.recipes });
+              router.replace('/(tabs)');
+            } catch (err) {
+              Alert.alert('Error', err instanceof Error ? err.message : 'Could not delete recipe');
+              setDeleting(false);
+            }
+          },
+        },
+      ],
+    );
   }
 
   if (isLoading) {
@@ -205,13 +232,26 @@ export default function RecipeDetailScreen() {
                 <Text style={styles.secBtnText}>{copying ? 'Saving…' : 'Save Copy'}</Text>
               </Pressable>
             ) : (
-              <Pressable
-                style={styles.secBtn}
-                onPress={() => router.push(`/recipe/history/${recipe.id}`)}
-              >
-                <Ionicons name="time-outline" size={16} color={colors.primaryDark} />
-                <Text style={styles.secBtnText}>History</Text>
-              </Pressable>
+              <>
+                <Pressable
+                  style={styles.secBtn}
+                  onPress={() => router.push(`/recipe/history/${recipe.id}`)}
+                >
+                  <Ionicons name="time-outline" size={16} color={colors.primaryDark} />
+                  <Text style={styles.secBtnText}>History</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.deleteBtn}
+                  disabled={deleting}
+                  onPress={handleDeleteRecipe}
+                  accessibilityLabel="Delete recipe"
+                >
+                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                  <Text style={styles.deleteBtnText}>
+                    {deleting ? 'Deleting…' : 'Delete'}
+                  </Text>
+                </Pressable>
+              </>
             )}
           </View>
 
@@ -394,6 +434,18 @@ const makeStyles = (colors: ThemeColors) =>
       borderRadius: 12,
     },
     secBtnText: { color: colors.primaryDark, fontWeight: '700', fontSize: 14 },
+    deleteBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.dangerSoft,
+      borderWidth: 1,
+      borderColor: colors.danger,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 12,
+    },
+    deleteBtnText: { color: colors.danger, fontWeight: '700', fontSize: 14 },
     sectionCard: {
       backgroundColor: colors.surface,
       borderRadius: 16,

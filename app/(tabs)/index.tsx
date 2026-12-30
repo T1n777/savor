@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -10,11 +11,11 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/authContext';
-import { fetchAllVisibleRecipes } from '@/services/recipeService';
+import { deleteRecipe, fetchAllVisibleRecipes } from '@/services/recipeService';
 import { fetchMyGroups } from '@/services/groupService';
 import { fetchMyTags } from '@/services/tagService';
 import { getSignedMediaUrls } from '@/services/mediaService';
@@ -41,6 +42,7 @@ export default function LibraryScreen() {
   const router = useRouter();
   const { session } = useAuth();
   const userId = session?.user?.id ?? '';
+  const qc = useQueryClient();
 
   const [scope, setScope] = useState<LibraryScope>('mine');
   const [selectedDiets, setSelectedDiets] = useState<Diet[]>([]);
@@ -157,6 +159,31 @@ export default function LibraryScreen() {
     }
   }
 
+  function confirmDeleteRecipe(recipe: RecipeSummary) {
+    Alert.alert(
+      `Delete "${recipe.title}"?`,
+      'This removes it for everyone. Members who saved a private copy will keep theirs.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteRecipe(recipe.id);
+              await qc.invalidateQueries({ queryKey: QUERY_KEYS.recipes });
+            } catch (err) {
+              Alert.alert(
+                'Error',
+                err instanceof Error ? err.message : 'Could not delete recipe',
+              );
+            }
+          },
+        },
+      ],
+    );
+  }
+
   function renderCard({ item }: { item: RecipeSummary }) {
     const cover = item.cover_media_id ? signedUrls[item.cover_media_id] : undefined;
     const thumbUri = cover?.thumbUrl ?? cover?.url;
@@ -212,27 +239,42 @@ export default function LibraryScreen() {
             </Text>
           ) : null}
 
-          {item.tags.length > 0 ? (
-            <View style={styles.tagRow}>
-              {item.tags.slice(0, 4).map((t) => (
-                <View
-                  key={t.id}
-                  style={[
-                    styles.tagPill,
-                    {
-                      borderColor: t.color,
-                      backgroundColor: withAlpha(t.color, isDark ? '33' : '16'),
-                    },
-                  ]}
+          {item.tags.length > 0 || scope === 'mine' ? (
+            <View style={styles.cardBottomRow}>
+              <View style={styles.tagRow}>
+                {item.tags.slice(0, 4).map((t) => (
+                  <View
+                    key={t.id}
+                    style={[
+                      styles.tagPill,
+                      {
+                        borderColor: t.color,
+                        backgroundColor: withAlpha(t.color, isDark ? '33' : '16'),
+                      },
+                    ]}
+                  >
+                    {!t.emoji ? (
+                      <View
+                        style={[styles.tagDot, { backgroundColor: t.color }]}
+                      />
+                    ) : null}
+                    <Text style={styles.tagPillText}>{formatTagLabel(t)}</Text>
+                  </View>
+                ))}
+              </View>
+              {scope === 'mine' ? (
+                <Pressable
+                  style={styles.cardDeleteBtn}
+                  onPress={(e) => {
+                    e.stopPropagation();
+                    confirmDeleteRecipe(item);
+                  }}
+                  hitSlop={8}
+                  accessibilityLabel={`Delete ${item.title}`}
                 >
-                  {!t.emoji ? (
-                    <View
-                      style={[styles.tagDot, { backgroundColor: t.color }]}
-                    />
-                  ) : null}
-                  <Text style={styles.tagPillText}>{formatTagLabel(t)}</Text>
-                </View>
-              ))}
+                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                </Pressable>
+              ) : null}
             </View>
           ) : null}
         </View>
@@ -583,11 +625,26 @@ const makeStyles = (colors: ThemeColors) =>
       fontSize: 12,
       color: colors.textMuted,
     },
+    cardBottomRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      marginTop: 2,
+    },
     tagRow: {
+      flex: 1,
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 5,
-      marginTop: 2,
+    },
+    cardDeleteBtn: {
+      width: 30,
+      height: 30,
+      borderRadius: 9,
+      backgroundColor: colors.dangerSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     tagPill: {
       flexDirection: 'row',

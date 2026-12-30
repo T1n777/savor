@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
   Modal,
   Pressable,
@@ -10,11 +11,11 @@ import {
   View,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/authContext';
-import { fetchMyGroups } from '@/services/groupService';
-import { QUERY_KEYS } from '@/services/syncService';
+import { deleteGroup, fetchMyGroups } from '@/services/groupService';
+import { QUERY_KEYS, runVisibilityCheck } from '@/services/syncService';
 import {
   DIET_LIMIT_LABELS,
   SHARE_MODE_LABELS,
@@ -28,6 +29,7 @@ export default function GroupsScreen() {
   const router = useRouter();
   const { session } = useAuth();
   const userId = session?.user?.id ?? '';
+  const qc = useQueryClient();
 
   const [joinVisible, setJoinVisible] = useState(false);
   const [joinCode, setJoinCode] = useState('');
@@ -46,6 +48,35 @@ export default function GroupsScreen() {
     router.push(`/join/${clean}`);
   }
 
+  function confirmDeleteGroup(group: GroupSummary) {
+    Alert.alert(
+      `Delete "${group.name}"?`,
+      'This removes the group for all members and stops sharing recipes through it. Everyone keeps their own recipes and saved private copies.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Group',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await deleteGroup(group.id);
+              await runVisibilityCheck();
+              await Promise.all([
+                qc.invalidateQueries({ queryKey: QUERY_KEYS.groups }),
+                qc.invalidateQueries({ queryKey: QUERY_KEYS.recipes }),
+              ]);
+            } catch (err) {
+              Alert.alert(
+                'Error',
+                err instanceof Error ? err.message : 'Could not delete group',
+              );
+            }
+          },
+        },
+      ],
+    );
+  }
+
   function renderGroup({ item }: { item: GroupSummary }) {
     return (
       <Pressable
@@ -54,10 +85,25 @@ export default function GroupsScreen() {
       >
         <View style={styles.cardHeader}>
           <Text style={styles.groupName}>{item.name}</Text>
-          <View style={styles.roleBadge}>
-            <Text style={styles.roleText}>
-              {item.my_role === 'owner' ? 'Owner' : 'Member'}
-            </Text>
+          <View style={styles.headerRight}>
+            <View style={styles.roleBadge}>
+              <Text style={styles.roleText}>
+                {item.my_role === 'owner' ? 'Owner' : 'Member'}
+              </Text>
+            </View>
+            {item.my_role === 'owner' ? (
+              <Pressable
+                style={styles.deleteIconBtn}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  confirmDeleteGroup(item);
+                }}
+                hitSlop={8}
+                accessibilityLabel={`Delete ${item.name}`}
+              >
+                <Ionicons name="trash-outline" size={16} color={colors.danger} />
+              </Pressable>
+            ) : null}
           </View>
         </View>
 
@@ -197,6 +243,7 @@ const makeStyles = (colors: ThemeColors) =>
       gap: 8,
     },
     groupName: { fontSize: 18, fontWeight: '800', color: colors.text, flex: 1 },
+    headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     roleBadge: {
       backgroundColor: colors.surfaceAlt,
       borderRadius: 999,
@@ -204,6 +251,14 @@ const makeStyles = (colors: ThemeColors) =>
       paddingVertical: 3,
     },
     roleText: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
+    deleteIconBtn: {
+      width: 30,
+      height: 30,
+      borderRadius: 9,
+      backgroundColor: colors.dangerSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     pill: {
       flexDirection: 'row',

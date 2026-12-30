@@ -19,6 +19,7 @@ import { INVITE_BASE_URL } from '@/lib/supabase';
 import {
   countMySharedRecipes,
   createInvite,
+  deleteGroup,
   fetchGroupDetail,
   removeGroupMember,
   setMemberSharing,
@@ -56,6 +57,7 @@ export default function GroupDetailScreen() {
   const [previewCount, setPreviewCount] = useState<number>(0);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const [savingShare, setSavingShare] = useState(false);
+  const [deletingGroup, setDeletingGroup] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   const { data: group, isLoading, refetch } = useQuery({
@@ -168,6 +170,36 @@ export default function GroupDetailScreen() {
               router.replace('/(tabs)/groups');
             } else {
               await refetch();
+            }
+          },
+        },
+      ],
+    );
+  }
+
+  function handleDeleteGroup() {
+    if (!id || !group) return;
+    Alert.alert(
+      `Delete "${group.name}"?`,
+      'This removes the group for all members and immediately stops sharing recipes through it. Everyone keeps their own recipes and saved private copies.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Group',
+          style: 'destructive',
+          onPress: async () => {
+            setDeletingGroup(true);
+            try {
+              await deleteGroup(id);
+              await runVisibilityCheck();
+              await Promise.all([
+                qc.invalidateQueries({ queryKey: QUERY_KEYS.groups }),
+                qc.invalidateQueries({ queryKey: QUERY_KEYS.recipes }),
+              ]);
+              router.replace('/(tabs)/groups');
+            } catch (err) {
+              Alert.alert('Error', err instanceof Error ? err.message : 'Could not delete group');
+              setDeletingGroup(false);
             }
           },
         },
@@ -441,6 +473,20 @@ export default function GroupDetailScreen() {
             ) : null}
           </View>
         ) : null}
+
+        {isOwner ? (
+          <Pressable
+            style={[styles.deleteGroupBtn, deletingGroup && { opacity: 0.65 }]}
+            disabled={deletingGroup}
+            onPress={handleDeleteGroup}
+            accessibilityLabel="Delete group"
+          >
+            <Ionicons name="trash-outline" size={18} color={colors.danger} />
+            <Text style={styles.deleteGroupText}>
+              {deletingGroup ? 'Deleting Group…' : 'Delete Group'}
+            </Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
     </>
   );
@@ -566,4 +612,16 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: 'center',
     },
     leaveText: { color: colors.danger, fontWeight: '700', fontSize: 14 },
+    deleteGroupBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      backgroundColor: colors.dangerSoft,
+      borderWidth: 1,
+      borderColor: colors.danger,
+      borderRadius: 14,
+      paddingVertical: 13,
+    },
+    deleteGroupText: { color: colors.danger, fontWeight: '700', fontSize: 15 },
   });
