@@ -10,7 +10,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: '0.1.0',
   orientation: 'portrait',
   scheme: 'savor',
-  userInterfaceStyle: 'light',
+  userInterfaceStyle: 'automatic',
   android: {
     package: 'com.t1n777.savor',
     versionCode: 1,

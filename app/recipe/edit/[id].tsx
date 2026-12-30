@@ -1,4 +1,4 @@
-import React, { useEffect, useReducer, useState } from 'react';
+import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
@@ -39,17 +39,65 @@ import { SectionEditor } from '@/components/SectionEditor';
 import { TagPickerModal } from '@/components/TagPickerModal';
 import {
   createDefaultSections,
+  formatTagLabel,
   RecipeEditorFormSchema,
   zodFormResolver,
   type Diet,
   type RecipeEditorFormValues,
   type RecipeMedia,
+  type RecipeSection,
 } from '@/types/domain';
-import { colors } from '@/lib/theme';
+import { useTheme, withAlpha, type ThemeColors } from '@/lib/theme';
 
 type PendingLocalMedia = Omit<EnqueueMediaInput, 'recipeId'> & { tempId: string };
 
+interface SavedNewDraft {
+  form: RecipeEditorFormValues;
+  sections: RecipeSection[];
+  tagIds: string[];
+}
+
+const LEGACY_NEW_DRAFT_KEY = `${PREF_KEYS.recipeDraftPrefix}new`;
+const NEW_DRAFT_KEY = `${PREF_KEYS.recipeDraftPrefix}new_v2`;
+
+function makeEmptyFormValues(): RecipeEditorFormValues {
+  return {
+    title: '',
+    description: '',
+    diet: null as unknown as Diet,
+    servings: '',
+    prep_minutes: '',
+    cook_minutes: '',
+    is_private: false,
+    edit_locked: false,
+  };
+}
+
+function hasAnyUserContent(
+  form: Partial<RecipeEditorFormValues>,
+  sections: RecipeSection[],
+  tagIds: string[],
+): boolean {
+  if (form.title?.trim() || form.description?.trim()) return true;
+  if (form.diet) return true;
+  if (form.servings?.trim() || form.prep_minutes?.trim() || form.cook_minutes?.trim()) {
+    return true;
+  }
+  if (tagIds.length > 0) return true;
+  for (const s of sections) {
+    for (const item of s.items) {
+      const rec = item as Record<string, unknown>;
+      if (typeof rec.name === 'string' && rec.name.trim()) return true;
+      if (typeof rec.qty === 'string' && rec.qty.trim()) return true;
+      if (typeof rec.text === 'string' && rec.text.trim()) return true;
+    }
+  }
+  return false;
+}
+
 export default function RecipeEditorScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = !id || id === 'new';
   const router = useRouter();
@@ -57,7 +105,7 @@ export default function RecipeEditorScreen() {
   const userId = session?.user?.id ?? '';
   const qc = useQueryClient();
 
-  const draftKey = `${PREF_KEYS.recipeDraftPrefix}${isNew ? 'new' : id}`;
+  const submittedRef = useRef(false);
 
   const [sections, dispatchSections] = useReducer(
     sectionReducer,
@@ -67,30 +115,21 @@ export default function RecipeEditorScreen() {
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [pickedGroupIds, setPickedGroupIds] = useState<string[]>([]);
   const [pendingMedia, setPendingMedia] = useState<PendingLocalMedia[]>([]);
+  const [recoverableDraft, setRecoverableDraft] = useState<SavedNewDraft | null>(null);
   const [tagModalOpen, setTagModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
-  const [hydrated, setHydrated] = useState(isNew);
+  const [hydrated, setHydrated] = useState(false);
   const [expectedVersion, setExpectedVersion] = useState<number | null>(null);
 
   const {
     control,
     handleSubmit,
     reset,
-    watch,
     formState: { errors },
   } = useForm<RecipeEditorFormValues>({
     resolver: zodFormResolver(RecipeEditorFormSchema),
-    defaultValues: {
-      title: '',
-      description: '',
-      diet: null as unknown as Diet,
-      servings: '',
-      prep_minutes: '',
-      cook_minutes: '',
-      is_private: false,
-      edit_locked: false,
-    },
+    defaultValues: makeEmptyFormValues(),
   });
 
   const { data: existing, refetch: refetchExisting, isLoading } = useQuery({
@@ -114,68 +153,116 @@ export default function RecipeEditorScreen() {
   const isOwner = isNew || !existing || existing.owner_id === userId;
   const isCopy = Boolean(existing?.copied_from_id);
 
-  // Hydrate form from existing recipe or local new draft.
+  // Reset state whenever route target (`id`) changes so "+ New Recipe" ALWAYS starts as a clean slate.
   useEffect(() => {
+    submittedRef.current = false;
+    setConflict(false);
+    // Clean up legacy draft key that previously re-saved submitted recipes.
+    kvStorage.removeItem(LEGACY_NEW_DRAFT_KEY);
+
     if (isNew) {
-      const savedDraft = kvStorage.getItem(draftKey);
-      if (savedDraft) {
+      reset(makeEmptyFormValues());
+      dispatchSections({ type: 'replaceAll', sections: createDefaultSections() });
+      setSelectedTagIds([]);
+      setPickedGroupIds([]);
+      setPendingMedia([]);
+      setExpectedVersion(null);
+
+      // Check if an interrupted unsaved draft exists, without pre-filling the form automatically.
+      const rawDraft = kvStorage.getItem(NEW_DRAFT_KEY);
+      if (rawDraft) {
         try {
-          const parsed = JSON.parse(savedDraft) as {
-            form: RecipeEditorFormValues;
-            sections: typeof sections;
-            tagIds: string[];
-          };
-          if (parsed.form) reset(parsed.form);
-          if (Array.isArray(parsed.sections) && parsed.sections.length > 0) {
-            dispatchSections({ type: 'replaceAll', sections: parsed.sections });
+          const parsed = JSON.parse(rawDraft) as SavedNewDraft;
+          if (
+            parsed?.form &&
+            hasAnyUserContent(
+              parsed.form,
+              parsed.sections ?? [],
+              parsed.tagIds ?? [],
+            )
+          ) {
+            setRecoverableDraft(parsed);
+          } else {
+            kvStorage.removeItem(NEW_DRAFT_KEY);
+            setRecoverableDraft(null);
           }
-          if (Array.isArray(parsed.tagIds)) setSelectedTagIds(parsed.tagIds);
         } catch {
-          // ignore malformed draft
+          kvStorage.removeItem(NEW_DRAFT_KEY);
+          setRecoverableDraft(null);
         }
+      } else {
+        setRecoverableDraft(null);
       }
+
       setHydrated(true);
       return;
     }
 
-    if (existing && !hydrated) {
-      reset({
-        title: existing.title,
-        description: existing.description,
-        diet: existing.diet,
-        servings: existing.servings ? String(existing.servings) : '',
-        prep_minutes: existing.prep_minutes !== null ? String(existing.prep_minutes) : '',
-        cook_minutes: existing.cook_minutes !== null ? String(existing.cook_minutes) : '',
-        is_private: existing.is_private,
-        edit_locked: existing.edit_locked,
-      });
-      dispatchSections({
-        type: 'replaceAll',
-        sections: existing.sections.length > 0 ? existing.sections : createDefaultSections(),
-      });
-      setSelectedTagIds(existing.tags.map((t) => t.id));
-      setExpectedVersion(existing.version);
-      setHydrated(true);
+    setHydrated(false);
+    setRecoverableDraft(null);
+  }, [id, isNew, reset]);
 
-      if (existing.owner_id === userId) {
-        void fetchMyPickedGroupsForRecipe(existing.id, userId).then(setPickedGroupIds);
-      }
-    }
-  }, [isNew, existing, hydrated, reset, draftKey, userId]);
-
-  // Autosave local draft for new recipes.
-  const watchedForm = watch();
+  // Hydrate existing recipe when editing an existing recipe ID.
   useEffect(() => {
-    if (!isNew || !hydrated) return;
+    if (isNew || !existing || hydrated) return;
+
+    reset({
+      title: existing.title,
+      description: existing.description,
+      diet: existing.diet,
+      servings: existing.servings ? String(existing.servings) : '',
+      prep_minutes: existing.prep_minutes !== null ? String(existing.prep_minutes) : '',
+      cook_minutes: existing.cook_minutes !== null ? String(existing.cook_minutes) : '',
+      is_private: existing.is_private,
+      edit_locked: existing.edit_locked,
+    });
+    dispatchSections({
+      type: 'replaceAll',
+      sections: existing.sections.length > 0 ? existing.sections : createDefaultSections(),
+    });
+    setSelectedTagIds(existing.tags.map((t) => t.id));
+    setExpectedVersion(existing.version);
+    setHydrated(true);
+
+    if (existing.owner_id === userId) {
+      void fetchMyPickedGroupsForRecipe(existing.id, userId).then(setPickedGroupIds);
+    }
+  }, [isNew, existing, hydrated, reset, userId]);
+
+  // Autosave unsaved work-in-progress for new recipes ONLY while unsubmitted and non-empty.
+  const watchedForm = useWatch({ control });
+  useEffect(() => {
+    if (!isNew || !hydrated || submittedRef.current) return;
+    if (!hasAnyUserContent(watchedForm, sections, selectedTagIds)) {
+      return;
+    }
+    setRecoverableDraft(null);
     kvStorage.setItem(
-      draftKey,
+      NEW_DRAFT_KEY,
       JSON.stringify({
         form: watchedForm,
         sections,
         tagIds: selectedTagIds,
       }),
     );
-  }, [isNew, hydrated, draftKey, watchedForm, sections, selectedTagIds]);
+  }, [isNew, hydrated, watchedForm, sections, selectedTagIds]);
+
+  function restoreDraft() {
+    if (!recoverableDraft) return;
+    reset(recoverableDraft.form);
+    if (Array.isArray(recoverableDraft.sections) && recoverableDraft.sections.length > 0) {
+      dispatchSections({ type: 'replaceAll', sections: recoverableDraft.sections });
+    }
+    if (Array.isArray(recoverableDraft.tagIds)) {
+      setSelectedTagIds(recoverableDraft.tagIds);
+    }
+    setRecoverableDraft(null);
+  }
+
+  function discardDraft() {
+    kvStorage.removeItem(NEW_DRAFT_KEY);
+    setRecoverableDraft(null);
+  }
 
   async function pickFromLibrary() {
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -258,6 +345,14 @@ export default function RecipeEditorScreen() {
         },
       );
 
+      // Mark submitted BEFORE clearing draft or updating state so autosave never re-writes it!
+      submittedRef.current = true;
+      if (isNew) {
+        kvStorage.removeItem(NEW_DRAFT_KEY);
+        kvStorage.removeItem(LEGACY_NEW_DRAFT_KEY);
+        setRecoverableDraft(null);
+      }
+
       // Persist manual group picks if author.
       if (isOwner && !(isCopy || values.is_private)) {
         const pickableGroups = myGroups.filter(
@@ -270,7 +365,7 @@ export default function RecipeEditorScreen() {
         );
       }
 
-      // Enqueue any selected photos/videos for resumable background upload to R2.
+      // Enqueue any selected photos/videos for resumable background upload.
       for (const m of pendingMedia) {
         uploadQueue.enqueue({
           recipeId: result.id,
@@ -285,8 +380,13 @@ export default function RecipeEditorScreen() {
         });
       }
 
+      // Reset local form back to an empty slate so cached route instances are clean too.
       if (isNew) {
-        kvStorage.removeItem(draftKey);
+        reset(makeEmptyFormValues());
+        dispatchSections({ type: 'replaceAll', sections: createDefaultSections() });
+        setSelectedTagIds([]);
+        setPickedGroupIds([]);
+        setPendingMedia([]);
       }
 
       await Promise.all([
@@ -295,6 +395,7 @@ export default function RecipeEditorScreen() {
       ]);
       router.replace(`/recipe/${result.id}`);
     } catch (err) {
+      submittedRef.current = false;
       if (err instanceof VersionConflictError) {
         setConflict(true);
       } else {
@@ -355,6 +456,23 @@ export default function RecipeEditorScreen() {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
+        {isNew && recoverableDraft ? (
+          <View style={styles.draftBanner}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.draftBannerTitle}>Unsaved draft found</Text>
+              <Text style={styles.draftBannerSub} numberOfLines={1}>
+                {recoverableDraft.form.title?.trim() || 'Untitled recipe'}
+              </Text>
+            </View>
+            <Pressable style={styles.draftRestoreBtn} onPress={restoreDraft}>
+              <Text style={styles.draftRestoreText}>Restore</Text>
+            </Pressable>
+            <Pressable onPress={discardDraft} hitSlop={8}>
+              <Ionicons name="close" size={18} color={colors.textMuted} />
+            </Pressable>
+          </View>
+        ) : null}
+
         {conflict ? (
           <View style={styles.conflictBanner}>
             <Text style={styles.conflictText}>
@@ -370,7 +488,7 @@ export default function RecipeEditorScreen() {
           <View style={styles.collabNotice}>
             <Ionicons name="people-outline" size={16} color={colors.info} />
             <Text style={styles.collabNoticeText}>
-              Editing {existing?.owner_name}&apos;s recipe. Diet, tags, privacy, and delete are restricted to the author.
+              Editing {existing?.owner_name}&apos;s recipe. Diet, categories, privacy, and delete are restricted to the author.
             </Text>
           </View>
         ) : null}
@@ -546,24 +664,36 @@ export default function RecipeEditorScreen() {
           ))}
         </View>
 
-        {/* Tags */}
+        {/* Categories */}
         <View style={styles.card}>
           <View style={styles.readOnlyRow}>
-            <Text style={styles.label}>Tags</Text>
+            <Text style={styles.label}>Categories</Text>
             {isOwner ? (
               <Pressable onPress={() => setTagModalOpen(true)}>
-                <Text style={styles.link}>Edit Tags</Text>
+                <Text style={styles.link}>Edit Categories</Text>
               </Pressable>
             ) : null}
           </View>
           <View style={styles.tagRow}>
             {selectedTagsDisplay.map((t) => (
-              <View key={t.id} style={[styles.tagPill, { borderColor: t.color }]}>
-                <Text style={[styles.tagPillText, { color: t.color }]}>{t.name}</Text>
+              <View
+                key={t.id}
+                style={[
+                  styles.tagPill,
+                  {
+                    borderColor: t.color,
+                    backgroundColor: withAlpha(t.color, isDark ? '33' : '16'),
+                  },
+                ]}
+              >
+                {!t.emoji ? (
+                  <View style={[styles.tagDot, { backgroundColor: t.color }]} />
+                ) : null}
+                <Text style={styles.tagPillText}>{formatTagLabel(t)}</Text>
               </View>
             ))}
             {selectedTagsDisplay.length === 0 ? (
-              <Text style={styles.muted}>No tags selected</Text>
+              <Text style={styles.muted}>No categories selected</Text>
             ) : null}
           </View>
         </View>
@@ -595,6 +725,8 @@ export default function RecipeEditorScreen() {
                     value={isCopy ? true : value}
                     disabled={isCopy}
                     onValueChange={onChange}
+                    trackColor={{ false: colors.surfaceAlt, true: colors.primary }}
+                    thumbColor="#FFFFFF"
                   />
                 )}
               />
@@ -613,7 +745,12 @@ export default function RecipeEditorScreen() {
                 control={control}
                 name="edit_locked"
                 render={({ field: { onChange, value } }) => (
-                  <Switch value={value} onValueChange={onChange} />
+                  <Switch
+                    value={value}
+                    onValueChange={onChange}
+                    trackColor={{ false: colors.surfaceAlt, true: colors.primary }}
+                    thumbColor="#FFFFFF"
+                  />
                 )}
               />
             </View>
@@ -675,8 +812,8 @@ export default function RecipeEditorScreen() {
             prev.includes(tid) ? prev.filter((x) => x !== tid) : [...prev, tid],
           )
         }
-        onCreateTag={async (name, color) => {
-          const created = await createTag(userId, name, color);
+        onCreateTag={async (name, color, emoji) => {
+          const created = await createTag(userId, name, color, emoji);
           await qc.invalidateQueries({ queryKey: QUERY_KEYS.tags });
           return created;
         }}
@@ -685,95 +822,136 @@ export default function RecipeEditorScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, gap: 14, paddingBottom: 60 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 10,
-  },
-  label: { fontSize: 14, fontWeight: '700', color: colors.text },
-  smallLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted, marginBottom: 4 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14,
-    backgroundColor: colors.bg,
-    color: colors.text,
-  },
-  metaInputs: { flexDirection: 'row', gap: 8 },
-  error: { fontSize: 12, color: colors.danger },
-  muted: { fontSize: 12, color: colors.textMuted },
-  link: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
-  readOnlyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tagPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  tagPillText: { fontSize: 12, fontWeight: '700' },
-  mediaBtns: { flexDirection: 'row', gap: 8 },
-  mediaBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: colors.primarySoft,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  mediaBtnText: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
-  mediaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
-  mediaName: { flex: 1, fontSize: 13, color: colors.text, fontWeight: '600' },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
-  conflictBanner: {
-    backgroundColor: colors.dangerSoft,
-    borderColor: colors.danger,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-  },
-  conflictText: { color: colors.danger, fontSize: 13, fontWeight: '700' },
-  reloadBtn: {
-    backgroundColor: colors.danger,
-    borderRadius: 8,
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  reloadBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
-  collabNotice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: colors.infoSoft,
-    padding: 12,
-    borderRadius: 12,
-  },
-  collabNoticeText: { flex: 1, fontSize: 12, color: colors.info, fontWeight: '600' },
-  saveBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: 14,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  saveBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  deleteBtn: {
-    backgroundColor: colors.dangerSoft,
-    borderWidth: 1,
-    borderColor: colors.danger,
-    borderRadius: 14,
-    paddingVertical: 13,
-    alignItems: 'center',
-  },
-  deleteBtnText: { color: colors.danger, fontSize: 15, fontWeight: '700' },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: 16, gap: 14, paddingBottom: 60 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+    draftBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.infoSoft,
+      borderWidth: 1,
+      borderColor: colors.info,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+    },
+    draftBannerTitle: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: colors.info,
+    },
+    draftBannerSub: {
+      fontSize: 12,
+      color: colors.text,
+    },
+    draftRestoreBtn: {
+      backgroundColor: colors.info,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    draftRestoreText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      gap: 10,
+    },
+    label: { fontSize: 14, fontWeight: '700', color: colors.text },
+    smallLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted, marginBottom: 4 },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+      fontSize: 14,
+      backgroundColor: colors.bg,
+      color: colors.text,
+    },
+    metaInputs: { flexDirection: 'row', gap: 8 },
+    error: { fontSize: 12, color: colors.danger },
+    muted: { fontSize: 12, color: colors.textMuted },
+    link: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
+    readOnlyRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    tagPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      borderWidth: 1,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+    },
+    tagDot: { width: 7, height: 7, borderRadius: 4 },
+    tagPillText: { fontSize: 12, fontWeight: '700', color: colors.text },
+    mediaBtns: { flexDirection: 'row', gap: 8 },
+    mediaBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      backgroundColor: colors.primarySoft,
+      paddingVertical: 10,
+      borderRadius: 10,
+    },
+    mediaBtnText: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
+    mediaRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+    mediaName: { flex: 1, fontSize: 13, color: colors.text, fontWeight: '600' },
+    switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    rowTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
+    divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+    pickRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
+    conflictBanner: {
+      backgroundColor: colors.dangerSoft,
+      borderColor: colors.danger,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 12,
+      gap: 8,
+    },
+    conflictText: { color: colors.danger, fontSize: 13, fontWeight: '700' },
+    reloadBtn: {
+      backgroundColor: colors.danger,
+      borderRadius: 8,
+      paddingVertical: 8,
+      alignItems: 'center',
+    },
+    reloadBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+    collabNotice: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.infoSoft,
+      padding: 12,
+      borderRadius: 12,
+    },
+    collabNoticeText: { flex: 1, fontSize: 12, color: colors.info, fontWeight: '600' },
+    saveBtn: {
+      backgroundColor: colors.primary,
+      borderRadius: 14,
+      paddingVertical: 15,
+      alignItems: 'center',
+    },
+    saveBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+    deleteBtn: {
+      backgroundColor: colors.dangerSoft,
+      borderWidth: 1,
+      borderColor: colors.danger,
+      borderRadius: 14,
+      paddingVertical: 13,
+      alignItems: 'center',
+    },
+    deleteBtnText: { color: colors.danger, fontSize: 15, fontWeight: '700' },
+  });

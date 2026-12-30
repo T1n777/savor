@@ -1,10 +1,10 @@
-import React, { useSyncExternalStore } from 'react';
+import React, { useMemo, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeepAwake } from 'expo-keep-awake';
 import { Ionicons } from '@expo/vector-icons';
 import { uploadQueue, type UploadJob } from '@/services/uploadQueue';
-import { colors } from '@/lib/theme';
+import { useTheme, type ThemeColors } from '@/lib/theme';
 
 function KeepAwakeActive() {
   useKeepAwake();
@@ -12,6 +12,8 @@ function KeepAwakeActive() {
 }
 
 export function UploadQueueBanner() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const jobs = useSyncExternalStore(
     uploadQueue.subscribe,
@@ -75,52 +77,53 @@ export function UploadQueueBanner() {
   );
 }
 
-const styles = StyleSheet.create({
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.infoSoft,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  errorBanner: {
-    backgroundColor: colors.dangerSoft,
-  },
-  textWrap: {
-    flex: 1,
-    gap: 4,
-  },
-  title: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  sub: {
-    fontSize: 12,
-    color: colors.danger,
-  },
-  track: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(0,0,0,0.12)',
-    overflow: 'hidden',
-  },
-  fill: {
-    height: 4,
-    backgroundColor: colors.info,
-  },
-  retryBtn: {
-    backgroundColor: colors.danger,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  retryText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    banner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.infoSoft,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    errorBanner: {
+      backgroundColor: colors.dangerSoft,
+    },
+    textWrap: {
+      flex: 1,
+      gap: 4,
+    },
+    title: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    sub: {
+      fontSize: 12,
+      color: colors.danger,
+    },
+    track: {
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: 'rgba(128,128,128,0.25)',
+      overflow: 'hidden',
+    },
+    fill: {
+      height: 4,
+      backgroundColor: colors.info,
+    },
+    retryBtn: {
+      backgroundColor: colors.danger,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    retryText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+  });

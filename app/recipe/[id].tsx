@@ -19,10 +19,17 @@ import { QUERY_KEYS } from '@/services/syncService';
 import { DietBadge } from '@/components/DietBadge';
 import { MediaCarousel } from '@/components/MediaCarousel';
 import { CookingModeModal } from '@/components/CookingModeModal';
-import type { IngredientItem, StepItem, TextItem } from '@/types/domain';
-import { colors } from '@/lib/theme';
+import {
+  formatTagLabel,
+  type IngredientItem,
+  type StepItem,
+  type TextItem,
+} from '@/types/domain';
+import { useTheme, withAlpha, type ThemeColors } from '@/lib/theme';
 
 export default function RecipeDetailScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { session } = useAuth();
@@ -152,8 +159,20 @@ export default function RecipeDetailScreen() {
           {recipe.tags.length > 0 ? (
             <View style={styles.tagRow}>
               {recipe.tags.map((t) => (
-                <View key={t.id} style={[styles.tagPill, { borderColor: t.color }]}>
-                  <Text style={[styles.tagPillText, { color: t.color }]}>{t.name}</Text>
+                <View
+                  key={t.id}
+                  style={[
+                    styles.tagPill,
+                    {
+                      borderColor: t.color,
+                      backgroundColor: withAlpha(t.color, isDark ? '33' : '16'),
+                    },
+                  ]}
+                >
+                  {!t.emoji ? (
+                    <View style={[styles.tagDot, { backgroundColor: t.color }]} />
+                  ) : null}
+                  <Text style={styles.tagPillText}>{formatTagLabel(t)}</Text>
                 </View>
               ))}
             </View>
@@ -216,7 +235,7 @@ export default function RecipeDetailScreen() {
                         <Ionicons
                           name={isChecked ? 'checkbox' : 'square-outline'}
                           size={22}
-                          color={isChecked ? colors.dietVeg : colors.textMuted}
+                          color={isChecked ? colors.primary : colors.textMuted}
                         />
                         <Text style={[styles.itemText, isChecked && styles.checkedText]}>
                           {[item.qty, item.unit, item.name].filter(Boolean).join(' ')}
@@ -296,113 +315,117 @@ export default function RecipeDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingBottom: 48 },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    gap: 12,
-    backgroundColor: colors.bg,
-  },
-  errorText: { fontSize: 15, color: colors.danger, textAlign: 'center' },
-  body: { padding: 16, gap: 14 },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  title: { flex: 1, fontSize: 24, fontWeight: '800', color: colors.text },
-  copyBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.surfaceAlt,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    alignSelf: 'flex-start',
-  },
-  copyBannerText: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
-  attribution: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
-  description: { fontSize: 15, color: colors.text, lineHeight: 22 },
-  metaBar: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 14,
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  metaValue: { fontSize: 13, fontWeight: '700', color: colors.text },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tagPill: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    backgroundColor: colors.surface,
-  },
-  tagPillText: { fontSize: 12, fontWeight: '700' },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  cookBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderRadius: 12,
-  },
-  cookBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
-  secBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 12,
-  },
-  secBtnText: { color: colors.primaryDark, fontWeight: '700', fontSize: 14 },
-  sectionCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 10,
-  },
-  sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-  ingredientRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 3 },
-  stepRow: {
-    gap: 6,
-    paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  stepHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  stepNum: { fontSize: 13, fontWeight: '800', color: colors.primaryDark },
-  timerChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  timerChipText: { fontSize: 11, fontWeight: '700', color: colors.primaryDark },
-  itemText: { flex: 1, fontSize: 15, lineHeight: 22, color: colors.text },
-  checkedText: { textDecorationLine: 'line-through', color: colors.textMuted },
-  stepMediaRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
-  stepThumbWrap: { position: 'relative', borderRadius: 10, overflow: 'hidden' },
-  stepThumb: { width: 88, height: 64 },
-  stepPlayIcon: { position: 'absolute', top: 21, left: 33 },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    content: { paddingBottom: 48 },
+    center: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 24,
+      gap: 12,
+      backgroundColor: colors.bg,
+    },
+    errorText: { fontSize: 15, color: colors.danger, textAlign: 'center' },
+    body: { padding: 16, gap: 14 },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    title: { flex: 1, fontSize: 24, fontWeight: '800', color: colors.text },
+    copyBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.surfaceAlt,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 10,
+      alignSelf: 'flex-start',
+    },
+    copyBannerText: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
+    attribution: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
+    description: { fontSize: 15, color: colors.text, lineHeight: 22 },
+    metaBar: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 14,
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+    metaValue: { fontSize: 13, fontWeight: '700', color: colors.text },
+    tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    tagPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      borderWidth: 1,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+    },
+    tagDot: { width: 7, height: 7, borderRadius: 4 },
+    tagPillText: { fontSize: 12, fontWeight: '700', color: colors.text },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    cookBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 16,
+      paddingVertical: 11,
+      borderRadius: 12,
+    },
+    cookBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+    secBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      borderRadius: 12,
+    },
+    secBtnText: { color: colors.primaryDark, fontWeight: '700', fontSize: 14 },
+    sectionCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      gap: 10,
+    },
+    sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+    ingredientRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 3 },
+    stepRow: {
+      gap: 6,
+      paddingBottom: 10,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    stepHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    stepNum: { fontSize: 13, fontWeight: '800', color: colors.primaryDark },
+    timerChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      backgroundColor: colors.primarySoft,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 999,
+    },
+    timerChipText: { fontSize: 11, fontWeight: '700', color: colors.primaryDark },
+    itemText: { flex: 1, fontSize: 15, lineHeight: 22, color: colors.text },
+    checkedText: { textDecorationLine: 'line-through', color: colors.textMuted },
+    stepMediaRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
+    stepThumbWrap: { position: 'relative', borderRadius: 10, overflow: 'hidden' },
+    stepThumb: { width: 88, height: 64 },
+    stepPlayIcon: { position: 'absolute', top: 21, left: 33 },
+  });

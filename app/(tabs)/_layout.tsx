@@ -1,9 +1,11 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '@/lib/theme';
+import { useTheme } from '@/lib/theme';
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
+
   return (
     <Tabs
       screenOptions={{
@@ -16,6 +18,7 @@ export default function TabsLayout() {
         headerStyle: {
           backgroundColor: colors.surface,
         },
+        headerTintColor: colors.text,
         headerTitleStyle: {
           fontWeight: '800',
           color: colors.text,
@@ -43,7 +46,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="tags"
         options={{
-          title: 'Tags',
+          title: 'Categories',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="pricetags-outline" size={size} color={color as string} />
           ),

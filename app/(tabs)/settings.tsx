@@ -1,4 +1,4 @@
-import React, { useState, useSyncExternalStore } from 'react';
+import React, { useMemo, useState, useSyncExternalStore } from 'react';
 import {
   Alert,
   Pressable,
@@ -8,21 +8,35 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/authContext';
 import {
   getNotificationsPref,
   getVideoQualityPref,
   setNotificationsPref,
   setVideoQualityPref,
+  type ThemeModePreference,
   type VideoQualityPreference,
 } from '@/lib/storage';
 import { deleteAccount, signOut } from '@/services/authService';
 import { clearMediaUrlCache } from '@/services/mediaService';
 import { registerPushToken, unregisterPushToken } from '@/services/syncService';
 import { uploadQueue } from '@/services/uploadQueue';
-import { colors } from '@/lib/theme';
+import { useTheme, type ThemeColors } from '@/lib/theme';
+
+const THEME_OPTIONS: Array<{
+  mode: ThemeModePreference;
+  label: string;
+  icon: 'phone-portrait-outline' | 'sunny-outline' | 'moon-outline';
+}> = [
+  { mode: 'system', label: 'System', icon: 'phone-portrait-outline' },
+  { mode: 'light', label: 'Light', icon: 'sunny-outline' },
+  { mode: 'dark', label: 'Dark', icon: 'moon-outline' },
+];
 
 export default function SettingsScreen() {
+  const { colors, mode, setMode } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { session, profile } = useAuth();
   const userId = session?.user?.id ?? '';
 
@@ -61,7 +75,7 @@ export default function SettingsScreen() {
   function handleDeleteAccount() {
     Alert.alert(
       'Delete your account?',
-      'This permanently deletes your profile, recipes, tags, and queued videos. Members keep copies they already saved.',
+      'This permanently deletes your profile, recipes, categories, and queued videos. Members keep copies they already saved.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -96,13 +110,45 @@ export default function SettingsScreen() {
       </View>
 
       <View style={styles.card}>
+        <Text style={styles.cardTitle}>Appearance</Text>
+        <Text style={styles.muted}>Choose Light, Dark, or match your phone&apos;s theme.</Text>
+        <View style={styles.themeRow}>
+          {THEME_OPTIONS.map((opt) => {
+            const active = mode === opt.mode;
+            return (
+              <Pressable
+                key={opt.mode}
+                onPress={() => setMode(opt.mode)}
+                style={[styles.themeBtn, active && styles.themeBtnActive]}
+                accessibilityLabel={`Theme: ${opt.label}`}
+              >
+                <Ionicons
+                  name={opt.icon}
+                  size={16}
+                  color={active ? '#FFFFFF' : colors.text}
+                />
+                <Text style={[styles.qText, active && styles.qTextActive]}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.card}>
         <Text style={styles.cardTitle}>Preferences</Text>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
             <Text style={styles.rowTitle}>New recipe notifications</Text>
             <Text style={styles.muted}>Notify me only when a new recipe is shared (never edits)</Text>
           </View>
-          <Switch value={notifEnabled} onValueChange={(v) => void toggleNotifications(v)} />
+          <Switch
+            value={notifEnabled}
+            onValueChange={(v) => void toggleNotifications(v)}
+            trackColor={{ false: colors.surfaceAlt, true: colors.primary }}
+            thumbColor="#FFFFFF"
+          />
         </View>
 
         <View style={styles.divider} />
@@ -183,68 +229,86 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, gap: 14, paddingBottom: 40 },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 10,
-  },
-  profileName: { fontSize: 20, fontWeight: '800', color: colors.text },
-  cardTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  rowTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 12, color: colors.textMuted, lineHeight: 18 },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  qualityRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
-  qBtn: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    backgroundColor: colors.bg,
-  },
-  qBtnActive: { backgroundColor: colors.primary, borderColor: colors.primaryDark },
-  qText: { fontSize: 13, fontWeight: '700', color: colors.text },
-  qTextActive: { color: '#FFFFFF' },
-  link: { color: colors.primaryDark, fontWeight: '700', fontSize: 13 },
-  jobRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 6,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  retryBtn: {
-    backgroundColor: colors.danger,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  retryText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  outlineBtn: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: 'center',
-  },
-  outlineText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  dangerBtn: {
-    backgroundColor: colors.dangerSoft,
-    borderWidth: 1,
-    borderColor: colors.danger,
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: 'center',
-  },
-  dangerText: { fontSize: 14, fontWeight: '700', color: colors.danger },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: 16, gap: 14, paddingBottom: 40 },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      gap: 10,
+    },
+    profileName: { fontSize: 20, fontWeight: '800', color: colors.text },
+    cardTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
+    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+    rowTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
+    muted: { fontSize: 12, color: colors.textMuted, lineHeight: 18 },
+    divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+    themeRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
+    themeBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+    },
+    themeBtnActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primaryDark,
+    },
+    qualityRow: { flexDirection: 'row', gap: 8, marginTop: 2 },
+    qBtn: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      backgroundColor: colors.bg,
+    },
+    qBtnActive: { backgroundColor: colors.primary, borderColor: colors.primaryDark },
+    qText: { fontSize: 13, fontWeight: '700', color: colors.text },
+    qTextActive: { color: '#FFFFFF' },
+    link: { color: colors.primaryDark, fontWeight: '700', fontSize: 13 },
+    jobRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingTop: 6,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+    retryBtn: {
+      backgroundColor: colors.danger,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    retryText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+    outlineBtn: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingVertical: 13,
+      alignItems: 'center',
+    },
+    outlineText: { fontSize: 14, fontWeight: '700', color: colors.text },
+    dangerBtn: {
+      backgroundColor: colors.dangerSoft,
+      borderWidth: 1,
+      borderColor: colors.danger,
+      borderRadius: 12,
+      paddingVertical: 13,
+      alignItems: 'center',
+    },
+    dangerText: { fontSize: 14, fontWeight: '700', color: colors.danger },
+  });

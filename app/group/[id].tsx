@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -30,17 +30,20 @@ import { fetchAllVisibleRecipes } from '@/services/recipeService';
 import { QUERY_KEYS, runVisibilityCheck } from '@/services/syncService';
 import {
   DIET_LIMIT_LABELS,
+  formatTagLabel,
   SHARE_MODE_LABELS,
   type ContributionMode,
   type DietLimit,
   type ShareMode,
 } from '@/types/domain';
-import { colors } from '@/lib/theme';
+import { useTheme, withAlpha, type ThemeColors } from '@/lib/theme';
 
 const SHARE_MODES: ShareMode[] = ['all', 'tags', 'manual', 'none'];
 const DIET_LIMITS: DietLimit[] = ['any', 'veg', 'veg_egg'];
 
 export default function GroupDetailScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { session } = useAuth();
@@ -235,12 +238,13 @@ export default function GroupDetailScreen() {
                     }
                     style={[
                       styles.tagChip,
-                      picked && { backgroundColor: t.color, borderColor: t.color },
+                      picked && {
+                        backgroundColor: withAlpha(t.color, isDark ? '40' : '22'),
+                        borderColor: t.color,
+                      },
                     ]}
                   >
-                    <Text style={[styles.tagChipText, picked && { color: '#FFFFFF' }]}>
-                      {t.name}
-                    </Text>
+                    <Text style={styles.tagChipText}>{formatTagLabel(t)}</Text>
                   </Pressable>
                 );
               })}
@@ -251,10 +255,15 @@ export default function GroupDetailScreen() {
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Allow members to edit my recipes</Text>
               <Text style={styles.muted}>
-                Members can edit ingredients/steps only (never diet, tags, privacy, or delete).
+                Members can edit ingredients/steps only (never diet, categories, privacy, or delete).
               </Text>
             </View>
-            <Switch value={allowEdit} onValueChange={setAllowEdit} />
+            <Switch
+              value={allowEdit}
+              onValueChange={setAllowEdit}
+              trackColor={{ false: colors.surfaceAlt, true: colors.primary }}
+              thumbColor="#FFFFFF"
+            />
           </View>
 
           <Pressable
@@ -437,123 +446,124 @@ export default function GroupDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, gap: 14, paddingBottom: 48 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 10,
-  },
-  cardTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
-  previewBadge: {
-    backgroundColor: colors.infoSoft,
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  previewText: { color: colors.info, fontSize: 13, fontWeight: '700' },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  optionActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  optionText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  tagWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tagChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  tagChipText: { fontSize: 12, fontWeight: '700', color: colors.text },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
-  rowTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },
-  primaryBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  primaryBtnFlex: {
-    flex: 1.4,
-    flexDirection: 'row',
-    gap: 6,
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
-  secBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 6,
-    backgroundColor: colors.primarySoft,
-    borderRadius: 12,
-    paddingVertical: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secBtnText: { color: colors.primaryDark, fontWeight: '700', fontSize: 13 },
-  codeBox: {
-    backgroundColor: colors.bg,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.primary,
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  codeText: {
-    fontSize: 28,
-    fontWeight: '800',
-    letterSpacing: 6,
-    color: colors.primaryDark,
-  },
-  rowBtns: { flexDirection: 'row', gap: 8 },
-  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  modePill: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  modePillActive: { backgroundColor: colors.primary, borderColor: colors.primaryDark },
-  modePillText: { fontSize: 12, fontWeight: '700', color: colors.text },
-  memberRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 6,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  hideLink: { fontSize: 13, fontWeight: '700', color: colors.danger },
-  unhideLink: { fontSize: 13, fontWeight: '700', color: colors.info },
-  leaveBtn: {
-    marginTop: 4,
-    backgroundColor: colors.dangerSoft,
-    borderRadius: 12,
-    paddingVertical: 11,
-    alignItems: 'center',
-  },
-  leaveText: { color: colors.danger, fontWeight: '700', fontSize: 14 },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: 16, gap: 14, paddingBottom: 48 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      gap: 10,
+    },
+    cardTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
+    previewBadge: {
+      backgroundColor: colors.infoSoft,
+      borderRadius: 10,
+      paddingVertical: 8,
+      paddingHorizontal: 12,
+    },
+    previewText: { color: colors.info, fontSize: 13, fontWeight: '700' },
+    option: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+    },
+    optionActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+    optionText: { fontSize: 14, fontWeight: '700', color: colors.text },
+    tagWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    tagChip: {
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+      borderRadius: 999,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+    },
+    tagChipText: { fontSize: 12, fontWeight: '700', color: colors.text },
+    switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
+    rowTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
+    muted: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },
+    primaryBtn: {
+      backgroundColor: colors.primary,
+      borderRadius: 12,
+      paddingVertical: 12,
+      alignItems: 'center',
+    },
+    primaryBtnFlex: {
+      flex: 1.4,
+      flexDirection: 'row',
+      gap: 6,
+      backgroundColor: colors.primary,
+      borderRadius: 12,
+      paddingVertical: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    primaryBtnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+    secBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      gap: 6,
+      backgroundColor: colors.primarySoft,
+      borderRadius: 12,
+      paddingVertical: 11,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    secBtnText: { color: colors.primaryDark, fontWeight: '700', fontSize: 13 },
+    codeBox: {
+      backgroundColor: colors.bg,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: colors.primary,
+      borderRadius: 12,
+      paddingVertical: 14,
+      alignItems: 'center',
+    },
+    codeText: {
+      fontSize: 28,
+      fontWeight: '800',
+      letterSpacing: 6,
+      color: colors.primaryDark,
+    },
+    rowBtns: { flexDirection: 'row', gap: 8 },
+    pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    modePill: {
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+    },
+    modePillActive: { backgroundColor: colors.primary, borderColor: colors.primaryDark },
+    modePillText: { fontSize: 12, fontWeight: '700', color: colors.text },
+    memberRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 6,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+    },
+    hideLink: { fontSize: 13, fontWeight: '700', color: colors.danger },
+    unhideLink: { fontSize: 13, fontWeight: '700', color: colors.info },
+    leaveBtn: {
+      marginTop: 4,
+      backgroundColor: colors.dangerSoft,
+      borderRadius: 12,
+      paddingVertical: 11,
+      alignItems: 'center',
+    },
+    leaveText: { color: colors.danger, fontWeight: '700', fontSize: 14 },
+  });

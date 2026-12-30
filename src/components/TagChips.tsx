@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { TagMatchMode } from '@/services/recipeFilter';
-import { colors } from '@/lib/theme';
+import { useTheme, type ThemeColors } from '@/lib/theme';
 
 interface TagChipsProps {
   availableTags: string[];
@@ -18,6 +18,9 @@ export function TagChips({
   matchMode,
   onToggleMatchMode,
 }: TagChipsProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   if (availableTags.length === 0) return null;
 
   const selectedLower = new Set(selectedTags.map((t) => t.toLowerCase()));
@@ -33,7 +36,7 @@ export function TagChips({
           <Pressable
             onPress={onToggleMatchMode}
             style={styles.modeChip}
-            accessibilityLabel="Toggle tag filter match mode"
+            accessibilityLabel="Toggle category filter match mode"
           >
             <Text style={styles.modeChipText}>
               Match: {matchMode === 'all' ? 'ALL' : 'ANY'}
@@ -60,46 +63,47 @@ export function TagChips({
   );
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    marginVertical: 4,
-  },
-  scrollContent: {
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 2,
-  },
-  modeChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: colors.infoSoft,
-    borderWidth: 1,
-    borderColor: colors.info,
-  },
-  modeChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.info,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  chipSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primaryDark,
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  chipTextSelected: {
-    color: '#FFFFFF',
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    wrapper: {
+      marginVertical: 4,
+    },
+    scrollContent: {
+      gap: 8,
+      paddingHorizontal: 16,
+      paddingVertical: 2,
+    },
+    modeChip: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.infoSoft,
+      borderWidth: 1,
+      borderColor: colors.info,
+    },
+    modeChipText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.info,
+    },
+    chip: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    chipSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primaryDark,
+    },
+    chipText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.text,
+    },
+    chipTextSelected: {
+      color: '#FFFFFF',
+    },
+  });

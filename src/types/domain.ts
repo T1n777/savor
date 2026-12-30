@@ -22,6 +22,21 @@ export const DIET_LABELS: Record<Diet, string> = {
   non_veg: 'Non-Veg',
 };
 
+export const DIET_EMOJIS: Record<Diet, string> = {
+  veg: '🥬',
+  egg: '🥚',
+  non_veg: '🍗',
+};
+
+export function formatDietLabel(diet: Diet): string {
+  return `${DIET_EMOJIS[diet]} ${DIET_LABELS[diet]}`;
+}
+
+export function formatTagLabel(tag: { name: string; emoji?: string | null }): string {
+  const cleanEmoji = tag.emoji?.trim();
+  return cleanEmoji ? `${cleanEmoji} ${tag.name}` : tag.name;
+}
+
 export const DIET_LIMIT_LABELS: Record<DietLimit, string> = {
   any: 'Any diet',
   veg: 'Veg only',
@@ -30,7 +45,7 @@ export const DIET_LIMIT_LABELS: Record<DietLimit, string> = {
 
 export const SHARE_MODE_LABELS: Record<ShareMode, string> = {
   all: 'All my recipes',
-  tags: 'Only selected tags',
+  tags: 'Only selected categories',
   manual: 'Only recipes I pick',
   none: 'Nothing (read-only)',
 };
@@ -55,6 +70,29 @@ export const TAG_COLOR_SWATCHES = [
   '#6D28D9',
   '#0F766E',
   '#475569',
+] as const;
+
+export const CATEGORY_EMOJI_SUGGESTIONS = [
+  '🍛',
+  '🥣',
+  '🥘',
+  '🍲',
+  '🧆',
+  '🍮',
+  '🥞',
+  '🍳',
+  '🥗',
+  '🍜',
+  '🫓',
+  '🍚',
+  '🌶️',
+  '🍰',
+  '🥤',
+  '🍪',
+  '🥪',
+  '🍗',
+  '🐟',
+  '🥬',
 ] as const;
 
 export const IngredientItemSchema = z.object({
@@ -106,6 +144,7 @@ export interface Tag {
   owner_id: string;
   name: string;
   color: string;
+  emoji?: string | null;
   is_default: boolean;
 }
 

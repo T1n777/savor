@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,10 +12,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchRecipeRevisions, restoreRevision } from '@/services/recipeService';
 import { QUERY_KEYS } from '@/services/syncService';
-import { DIET_LABELS, type RecipeRevision } from '@/types/domain';
-import { colors } from '@/lib/theme';
+import { formatDietLabel, type RecipeRevision } from '@/types/domain';
+import { useTheme, type ThemeColors } from '@/lib/theme';
 
 export default function RecipeHistoryScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const qc = useQueryClient();
@@ -84,7 +86,7 @@ export default function RecipeHistoryScreen() {
             Edited by {item.edited_by_name || 'Family Member'}
           </Text>
           <Text style={styles.summary}>
-            {item.snapshot.title} · {DIET_LABELS[item.snapshot.diet]} ·{' '}
+            {item.snapshot.title} · {formatDietLabel(item.snapshot.diet)} ·{' '}
             {item.snapshot.sections.length} section
             {item.snapshot.sections.length === 1 ? '' : 's'}
           </Text>
@@ -105,29 +107,30 @@ export default function RecipeHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
-  list: { padding: 16, gap: 12 },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 6,
-  },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  version: { fontSize: 16, fontWeight: '800', color: colors.text },
-  date: { fontSize: 11, color: colors.textMuted },
-  editor: { fontSize: 13, fontWeight: '600', color: colors.primaryDark },
-  summary: { fontSize: 13, color: colors.textMuted },
-  restoreBtn: {
-    marginTop: 6,
-    backgroundColor: colors.primarySoft,
-    borderRadius: 10,
-    paddingVertical: 9,
-    alignItems: 'center',
-  },
-  restoreText: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg },
+    list: { padding: 16, gap: 12 },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      gap: 6,
+    },
+    topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    version: { fontSize: 16, fontWeight: '800', color: colors.text },
+    date: { fontSize: 11, color: colors.textMuted },
+    editor: { fontSize: 13, fontWeight: '600', color: colors.primaryDark },
+    summary: { fontSize: 13, color: colors.textMuted },
+    restoreBtn: {
+      marginTop: 6,
+      backgroundColor: colors.primarySoft,
+      borderRadius: 10,
+      paddingVertical: 9,
+      alignItems: 'center',
+    },
+    restoreText: { fontSize: 13, fontWeight: '700', color: colors.primaryDark },
+  });

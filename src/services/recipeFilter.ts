@@ -1,13 +1,19 @@
-import type { Diet, RecipeSummary } from '@/types/domain';
+import type { Diet, RecipeSummary, Tag } from '@/types/domain';
 
 export type LibraryScope = 'mine' | 'shared';
 export type TagMatchMode = 'any' | 'all';
+
+export interface CategoryFilterItem {
+  name: string;
+  color: string;
+  emoji: string | null;
+}
 
 export interface RecipeFilterOptions {
   currentUserId: string;
   scope: LibraryScope;
   diets: Diet[];
-  tagNames: string[]; // case-insensitive tag matching across owners
+  tagNames: string[]; // case-insensitive category matching across owners
   tagMatchMode: TagMatchMode;
   search: string;
   groupId?: string | null;
@@ -29,7 +35,9 @@ export function filterRecipes(
         if (recipe.owner_id !== opts.currentUserId) return false;
       } else {
         if (recipe.owner_id === opts.currentUserId) return false;
-        if (opts.groupId && !recipe.group_ids.includes(opts.groupId)) return false;
+        if (opts.groupId && !recipe.group_ids.includes(opts.groupId)) {
+          return false;
+        }
         if (opts.authorId && recipe.owner_id !== opts.authorId) return false;
       }
 
@@ -77,4 +85,39 @@ export function uniqueTagNames(recipes: RecipeSummary[]): string[] {
     }
   }
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+export function uniqueCategories(
+  recipes: RecipeSummary[],
+  extraTags: Tag[] = [],
+): CategoryFilterItem[] {
+  const seen = new Map<string, CategoryFilterItem>();
+
+  const register = (tag: { name: string; color?: string; emoji?: string | null }) => {
+    const trimmed = tag.name.trim();
+    const key = trimmed.toLowerCase();
+    if (!key) return;
+    const cleanEmoji = tag.emoji?.trim() ? tag.emoji.trim() : null;
+    const existing = seen.get(key);
+    if (!existing) {
+      seen.set(key, {
+        name: trimmed,
+        color: tag.color || '#C85A32',
+        emoji: cleanEmoji,
+      });
+    } else if (!existing.emoji && cleanEmoji) {
+      seen.set(key, { ...existing, emoji: cleanEmoji });
+    }
+  };
+
+  for (const t of extraTags) {
+    register(t);
+  }
+  for (const r of recipes) {
+    for (const t of r.tags) {
+      register(t);
+    }
+  }
+
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -19,7 +19,7 @@ import type {
   StepItem,
   TextItem,
 } from '@/types/domain';
-import { colors } from '@/lib/theme';
+import { useTheme, type ThemeColors } from '@/lib/theme';
 
 interface SectionEditorProps {
   sections: RecipeSection[];
@@ -32,6 +32,9 @@ export function SectionEditor({
   dispatch,
   availableMedia,
 }: SectionEditorProps) {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+
   const [addVisible, setAddVisible] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newKind, setNewKind] = useState<SectionKind>('steps');
@@ -403,203 +406,206 @@ export function SectionEditor({
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    gap: 14,
-  },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 10,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sectionTitleInput: {
-    flex: 1,
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
-    paddingVertical: 2,
-  },
-  headerActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  iconDisabled: {
-    opacity: 0.3,
-  },
-  kindBadge: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginTop: -6,
-  },
-  ingredientBlock: {
-    gap: 6,
-    paddingBottom: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  stepBlock: {
-    gap: 6,
-    paddingBottom: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  stepHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  stepLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.primaryDark,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    backgroundColor: colors.bg,
-    color: colors.text,
-    fontSize: 14,
-  },
-  multiline: {
-    minHeight: 62,
-    textAlignVertical: 'top',
-  },
-  mediaTagRow: {
-    flexDirection: 'row',
-    gap: 6,
-    paddingTop: 2,
-  },
-  mediaChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  mediaChipActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primaryDark,
-  },
-  mediaChipText: {
-    fontSize: 12,
-    color: colors.text,
-    fontWeight: '600',
-  },
-  addItemBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: colors.primarySoft,
-  },
-  addItemText: {
-    color: colors.primaryDark,
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  addSectionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 13,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: colors.primary,
-    backgroundColor: colors.surface,
-  },
-  addSectionText: {
-    color: colors.primaryDark,
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    padding: 20,
-    gap: 14,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  kindPicker: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  kindOption: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    backgroundColor: colors.bg,
-  },
-  kindOptionActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primaryDark,
-  },
-  kindOptionText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  modalBtns: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-  },
-  cancelBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  cancelText: {
-    color: colors.textMuted,
-    fontWeight: '600',
-  },
-  confirmBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  confirmText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: {
+      gap: 14,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      gap: 10,
+    },
+    cardHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    sectionTitleInput: {
+      flex: 1,
+      fontSize: 17,
+      fontWeight: '800',
+      color: colors.text,
+      paddingVertical: 2,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    iconDisabled: {
+      opacity: 0.3,
+    },
+    kindBadge: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.textMuted,
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+      marginTop: -6,
+    },
+    ingredientBlock: {
+      gap: 6,
+      paddingBottom: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    stepBlock: {
+      gap: 6,
+      paddingBottom: 10,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border,
+    },
+    stepHeaderRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    stepLabel: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.primaryDark,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      backgroundColor: colors.bg,
+      color: colors.text,
+      fontSize: 14,
+    },
+    multiline: {
+      minHeight: 62,
+      textAlignVertical: 'top',
+    },
+    mediaTagRow: {
+      flexDirection: 'row',
+      gap: 6,
+      paddingTop: 2,
+    },
+    mediaChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+    },
+    mediaChipActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primaryDark,
+    },
+    mediaChipText: {
+      fontSize: 12,
+      color: colors.text,
+      fontWeight: '600',
+    },
+    addItemBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 9,
+      borderRadius: 10,
+      backgroundColor: colors.primarySoft,
+    },
+    addItemText: {
+      color: colors.primaryDark,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    addSectionBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      paddingVertical: 13,
+      borderRadius: 14,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: colors.primary,
+      backgroundColor: colors.surface,
+    },
+    addSectionText: {
+      color: colors.primaryDark,
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: 'center',
+      padding: 20,
+    },
+    modalCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: 20,
+      gap: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    modalTitle: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    kindPicker: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    kindOption: {
+      flex: 1,
+      paddingVertical: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      backgroundColor: colors.bg,
+    },
+    kindOptionActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primaryDark,
+    },
+    kindOptionText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    modalBtns: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      gap: 10,
+    },
+    cancelBtn: {
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+    },
+    cancelText: {
+      color: colors.textMuted,
+      fontWeight: '600',
+    },
+    confirmBtn: {
+      backgroundColor: colors.primary,
+      borderRadius: 10,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+    },
+    confirmText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
+  });

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -18,14 +18,17 @@ import { fetchMyTags } from '@/services/tagService';
 import { QUERY_KEYS } from '@/services/syncService';
 import {
   DIET_LIMIT_LABELS,
+  formatTagLabel,
   SHARE_MODE_LABELS,
   type ShareMode,
 } from '@/types/domain';
-import { colors } from '@/lib/theme';
+import { useTheme, withAlpha, type ThemeColors } from '@/lib/theme';
 
 const SHARE_MODES: ShareMode[] = ['all', 'tags', 'manual', 'none'];
 
 export default function JoinGroupScreen() {
+  const { colors, isDark } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const { code } = useLocalSearchParams<{ code: string }>();
   const normalizedCode = (code ?? '').trim().toUpperCase();
   const router = useRouter();
@@ -150,12 +153,13 @@ export default function JoinGroupScreen() {
                   }
                   style={[
                     styles.tagChip,
-                    picked && { backgroundColor: t.color, borderColor: t.color },
+                    picked && {
+                      backgroundColor: withAlpha(t.color, isDark ? '40' : '22'),
+                      borderColor: t.color,
+                    },
                   ]}
                 >
-                  <Text style={[styles.tagChipText, picked && { color: '#FFFFFF' }]}>
-                    {t.name}
-                  </Text>
+                  <Text style={styles.tagChipText}>{formatTagLabel(t)}</Text>
                 </Pressable>
               );
             })}
@@ -165,9 +169,14 @@ export default function JoinGroupScreen() {
         <View style={styles.switchRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.optionText}>Allow members to edit my recipes</Text>
-            <Text style={styles.muted}>Off by default. Diet, tags, and delete always stay yours.</Text>
+            <Text style={styles.muted}>Off by default. Diet, categories, and delete always stay yours.</Text>
           </View>
-          <Switch value={allowEdit} onValueChange={setAllowEdit} />
+          <Switch
+            value={allowEdit}
+            onValueChange={setAllowEdit}
+            trackColor={{ false: colors.surfaceAlt, true: colors.primary }}
+            thumbColor="#FFFFFF"
+          />
         </View>
       </View>
 
@@ -188,60 +197,61 @@ export default function JoinGroupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, gap: 14, paddingBottom: 48 },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    gap: 10,
-    backgroundColor: colors.bg,
-  },
-  errorText: { fontSize: 15, color: colors.danger, textAlign: 'center' },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 10,
-  },
-  eyebrow: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 1 },
-  groupName: { fontSize: 24, fontWeight: '800', color: colors.text },
-  meta: { fontSize: 13, color: colors.textMuted },
-  cardTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
-  muted: { fontSize: 12, color: colors.textMuted },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 11,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  optionActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
-  optionText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  tagWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tagChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  tagChipText: { fontSize: 12, fontWeight: '700', color: colors.text },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
-  joinBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: 14,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  joinBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: 16, gap: 14, paddingBottom: 48 },
+    center: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 24,
+      gap: 10,
+      backgroundColor: colors.bg,
+    },
+    errorText: { fontSize: 15, color: colors.danger, textAlign: 'center' },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      gap: 10,
+    },
+    eyebrow: { fontSize: 11, fontWeight: '800', color: colors.primary, letterSpacing: 1 },
+    groupName: { fontSize: 24, fontWeight: '800', color: colors.text },
+    meta: { fontSize: 13, color: colors.textMuted },
+    cardTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
+    muted: { fontSize: 12, color: colors.textMuted },
+    option: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 11,
+      paddingHorizontal: 12,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+    },
+    optionActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+    optionText: { fontSize: 14, fontWeight: '700', color: colors.text },
+    tagWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+    tagChip: {
+      paddingHorizontal: 11,
+      paddingVertical: 5,
+      borderRadius: 999,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+    },
+    tagChipText: { fontSize: 12, fontWeight: '700', color: colors.text },
+    switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 },
+    joinBtn: {
+      backgroundColor: colors.primary,
+      borderRadius: 14,
+      paddingVertical: 15,
+      alignItems: 'center',
+    },
+    joinBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  });

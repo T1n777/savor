@@ -9,13 +9,14 @@ import { AuthProvider, useAuth } from '@/lib/authContext';
 import { queryClient, queryPersister } from '@/lib/queryClient';
 import { useForegroundSync, useRealtimeSync } from '@/services/syncService';
 import { UploadQueueBanner } from '@/components/UploadQueueBanner';
-import { colors } from '@/lib/theme';
+import { ThemeProvider, useTheme } from '@/lib/theme';
 
 export const unstable_settings = {
   anchor: '(tabs)',
 };
 
 function RootNavigator() {
+  const { colors, isDark } = useTheme();
   const { session, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
@@ -56,7 +57,15 @@ function RootNavigator() {
 
   if (loading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.bg,
+        }}
+      >
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
@@ -64,6 +73,7 @@ function RootNavigator() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <UploadQueueBanner />
       <Stack
         screenOptions={{
@@ -93,10 +103,11 @@ export default function RootLayout() {
         client={queryClient}
         persistOptions={{ persister: queryPersister }}
       >
-        <AuthProvider>
-          <StatusBar style="dark" />
-          <RootNavigator />
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>
+            <RootNavigator />
+          </AuthProvider>
+        </ThemeProvider>
       </PersistQueryClientProvider>
     </GestureHandlerRootView>
   );

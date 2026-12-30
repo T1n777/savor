@@ -103,7 +103,7 @@ export async function fetchAllVisibleRecipes(
   if (tagIds.length > 0) {
     const { data: tagRows } = await supabase
       .from('tags')
-      .select('id, owner_id, name, color, is_default')
+      .select('id, owner_id, name, color, emoji, is_default')
       .in('id', tagIds);
     for (const t of (tagRows ?? []) as Tag[]) {
       tagMap.set(t.id, t);
@@ -253,7 +253,7 @@ export async function fetchRecipeDetail(
   if (tagIds.length > 0) {
     const { data: tagRows } = await supabase
       .from('tags')
-      .select('id, owner_id, name, color, is_default')
+      .select('id, owner_id, name, color, emoji, is_default')
       .in('id', tagIds);
     tags = (tagRows ?? []) as Tag[];
   }

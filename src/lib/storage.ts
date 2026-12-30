@@ -52,14 +52,26 @@ export function createMemoryStorage(): SyncKeyValueStorage {
 }
 
 export type VideoQualityPreference = '720p' | 'original';
+export type ThemeModePreference = 'system' | 'light' | 'dark';
 
 export const PREF_KEYS = {
   videoQuality: 'pref_video_quality',
   notificationsEnabled: 'pref_notifications_enabled',
+  themeMode: 'pref_theme_mode',
   lastSyncedAt: 'sync_last_synced_at',
   uploadQueue: 'upload_queue_v1',
   recipeDraftPrefix: 'draft_recipe_',
 } as const;
+
+export function getThemeModePref(): ThemeModePreference {
+  const raw = kvStorage.getItem(PREF_KEYS.themeMode);
+  if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
+  return 'system';
+}
+
+export function setThemeModePref(mode: ThemeModePreference): void {
+  kvStorage.setItem(PREF_KEYS.themeMode, mode);
+}
 
 export function getVideoQualityPref(): VideoQualityPreference {
   const raw = kvStorage.getItem(PREF_KEYS.videoQuality);

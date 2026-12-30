@@ -1,10 +1,13 @@
+import { normalizeHexColor } from '@/lib/colorUtils';
 import { supabase } from '@/lib/supabase';
 import type { Tag } from '@/types/domain';
+
+const TAG_SELECT = 'id, owner_id, name, color, emoji, is_default';
 
 export async function fetchMyTags(userId: string): Promise<Tag[]> {
   const { data, error } = await supabase
     .from('tags')
-    .select('id, owner_id, name, color, is_default')
+    .select(TAG_SELECT)
     .eq('owner_id', userId)
     .order('is_default', { ascending: false })
     .order('name', { ascending: true });
@@ -38,54 +41,61 @@ export async function createTag(
   userId: string,
   name: string,
   color: string,
+  emoji?: string | null,
 ): Promise<Tag> {
   const trimmed = name.trim();
-  if (!trimmed) throw new Error('Tag name is required.');
+  if (!trimmed) throw new Error('Category name is required.');
+  const cleanColor = normalizeHexColor(color);
+  const cleanEmoji = emoji?.trim() ? emoji.trim() : null;
 
   const { data, error } = await supabase
     .from('tags')
     .insert({
       owner_id: userId,
       name: trimmed,
-      color,
+      color: cleanColor,
+      emoji: cleanEmoji,
       is_default: false,
     })
-    .select('id, owner_id, name, color, is_default')
+    .select(TAG_SELECT)
     .single();
   if (error || !data) {
     if (error?.code === '23505') {
-      throw new Error(`You already have a tag named "${trimmed}".`);
+      throw new Error(`You already have a category named "${trimmed}".`);
     }
-    throw new Error(error?.message || 'Could not create tag.');
+    throw new Error(error?.message || 'Could not create category.');
   }
   return data as Tag;
 }
 
 export async function updateTag(
   tagId: string,
-  patch: { name?: string; color?: string },
+  patch: { name?: string; color?: string; emoji?: string | null },
 ): Promise<Tag> {
-  const updateBody: Record<string, string> = {};
+  const updateBody: Record<string, string | null> = {};
   if (patch.name !== undefined) {
     const trimmed = patch.name.trim();
-    if (!trimmed) throw new Error('Tag name cannot be empty.');
+    if (!trimmed) throw new Error('Category name cannot be empty.');
     updateBody.name = trimmed;
   }
   if (patch.color !== undefined) {
-    updateBody.color = patch.color;
+    updateBody.color = normalizeHexColor(patch.color);
+  }
+  if (patch.emoji !== undefined) {
+    updateBody.emoji = patch.emoji?.trim() ? patch.emoji.trim() : null;
   }
 
   const { data, error } = await supabase
     .from('tags')
     .update(updateBody)
     .eq('id', tagId)
-    .select('id, owner_id, name, color, is_default')
+    .select(TAG_SELECT)
     .single();
   if (error || !data) {
     if (error?.code === '23505') {
-      throw new Error('Another tag with that name already exists.');
+      throw new Error('Another category with that name already exists.');
     }
-    throw new Error(error?.message || 'Could not update tag.');
+    throw new Error(error?.message || 'Could not update category.');
   }
   return data as Tag;
 }

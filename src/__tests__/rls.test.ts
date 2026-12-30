@@ -87,14 +87,21 @@ describe('Postgres RLS, sharing, editing & versioning (docs/PLAN.md §10)', () =
     await db.close();
   });
 
-  it('seeds all 6 default tags for each new user and enforces RLS on every public table (#13)', async () => {
+  it('seeds all 6 default tags with emojis for each new user and enforces RLS on every public table (#13)', async () => {
     const momTags = await asUser(db, MOM_ID, async (tx) => {
-      const r = await tx.query<{ name: string }>(
-        `select name from public.tags where owner_id = auth.uid() order by name`,
+      const r = await tx.query<{ name: string; emoji: string | null }>(
+        `select name, emoji from public.tags where owner_id = auth.uid() order by name`,
       );
-      return r.rows.map((x) => x.name);
+      return r.rows;
     });
-    expect(momTags).toEqual(['Chutney', 'Curry', 'Dry', 'Gravy', 'Palya', 'Sweet']);
+    expect(momTags).toEqual([
+      { name: 'Chutney', emoji: '🥣' },
+      { name: 'Curry', emoji: '🍛' },
+      { name: 'Dry', emoji: '🧆' },
+      { name: 'Gravy', emoji: '🍲' },
+      { name: 'Palya', emoji: '🥘' },
+      { name: 'Sweet', emoji: '🍮' },
+    ]);
 
     const disabled = await db.query<{ tablename: string }>(
       `select tablename from pg_tables where schemaname = 'public' and rowsecurity = false`,

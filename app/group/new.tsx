@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -17,11 +17,13 @@ import {
   type ContributionMode,
   type DietLimit,
 } from '@/types/domain';
-import { colors } from '@/lib/theme';
+import { useTheme, type ThemeColors } from '@/lib/theme';
 
 const DIET_LIMITS: DietLimit[] = ['any', 'veg', 'veg_egg'];
 
 export default function NewGroupScreen() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const router = useRouter();
   const qc = useQueryClient();
 
@@ -57,7 +59,7 @@ export default function NewGroupScreen() {
         <Text style={styles.label}>Group Name</Text>
         <TextInput
           style={styles.input}
-          placeholder='e.g. Family, Veg Friends'
+          placeholder="e.g. Family, Veg Friends"
           placeholderTextColor={colors.textMuted}
           value={name}
           onChangeText={setName}
@@ -116,48 +118,49 @@ export default function NewGroupScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: 16, gap: 14 },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 10,
-  },
-  label: { fontSize: 15, fontWeight: '800', color: colors.text },
-  sub: { fontSize: 12, color: colors.textMuted, lineHeight: 18 },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-    backgroundColor: colors.bg,
-    color: colors.text,
-  },
-  option: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.bg,
-  },
-  optionActive: {
-    backgroundColor: colors.primarySoft,
-    borderColor: colors.primary,
-  },
-  optionText: { fontSize: 14, fontWeight: '700', color: colors.text },
-  optionTextActive: { color: colors.primaryDark },
-  createBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: 14,
-    paddingVertical: 15,
-    alignItems: 'center',
-  },
-  createBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.bg },
+    content: { padding: 16, gap: 14 },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      gap: 10,
+    },
+    label: { fontSize: 15, fontWeight: '800', color: colors.text },
+    sub: { fontSize: 12, color: colors.textMuted, lineHeight: 18 },
+    input: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      fontSize: 15,
+      backgroundColor: colors.bg,
+      color: colors.text,
+    },
+    option: {
+      paddingVertical: 12,
+      paddingHorizontal: 14,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.bg,
+    },
+    optionActive: {
+      backgroundColor: colors.primarySoft,
+      borderColor: colors.primary,
+    },
+    optionText: { fontSize: 14, fontWeight: '700', color: colors.text },
+    optionTextActive: { color: colors.primaryDark },
+    createBtn: {
+      backgroundColor: colors.primary,
+      borderRadius: 14,
+      paddingVertical: 15,
+      alignItems: 'center',
+    },
+    createBtnText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  });
