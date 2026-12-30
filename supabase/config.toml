@@ -19,13 +19,13 @@ jwt_expiry = 3600
 enable_signup = true
 
 [functions.media-upload-start]
-verify_jwt = true
+verify_jwt = false
 
 [functions.media-upload-complete]
-verify_jwt = true
+verify_jwt = false
 
 [functions.media-url]
-verify_jwt = true
+verify_jwt = false
 
 [functions.notify-members]
 verify_jwt = false
