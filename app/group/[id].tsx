@@ -126,9 +126,9 @@ export default function GroupDetailScreen() {
     if (!group || !inviteCode) return;
     const link = INVITE_BASE_URL
       ? `${INVITE_BASE_URL.replace(/\/$/, '')}?code=${inviteCode}`
-      : `familyrecipes://join/${inviteCode}`;
+      : `savor://join/${inviteCode}`;
     await Share.share({
-      message: `Join our "${group.name}" cookbook on Family Recipes!\n\nCode: ${inviteCode}\nLink: ${link}`,
+      message: `Join our "${group.name}" cookbook on Savor!\n\nCode: ${inviteCode}\nLink: ${link}`,
     });
   }
 

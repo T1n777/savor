@@ -1,4 +1,4 @@
--- Family Recipes: core schema, triggers, SECURITY DEFINER access helpers, and RLS policies.
+-- Savor: core schema, triggers, SECURITY DEFINER access helpers, and RLS policies.
 -- Safe to run on both Supabase PostgreSQL 15+ and PGlite (no pgcrypto/external extensions required).
 
 -- ---------------------------------------------------------------------------

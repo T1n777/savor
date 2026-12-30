@@ -1,6 +1,6 @@
-# Family Recipes — Setup & Release Guide
+# Savor — Setup & Release Guide
 
-This guide takes the repository from local code to an installable Android APK connected to Supabase, self-hosted **Garage** on `tinapple-server` (Tailscale Funnel), Google Sign-In, and Expo Push (FCM V1).
+This guide takes the repository from local code to an installable Android APK (`com.t1n777.savor`) connected to Supabase, self-hosted **Garage** on `tinapple-server` (Tailscale Funnel), Google Sign-In, and Expo Push (FCM V1).
 
 ## 1. Prerequisites
 
@@ -28,7 +28,7 @@ This guide takes the repository from local code to an installable Android APK co
    npx supabase secrets set --env-file .env.garage.local
    npx supabase secrets set WEBHOOK_SECRET=$(openssl rand -hex 24)
    ```
-   *(If setting manually, retrieve values via `ssh tinarchy 'sudo cat /etc/garage-family-recipes.env'` — keys are `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`.)*
+   *(If setting manually, retrieve values via `ssh tinarchy 'sudo cat /etc/garage-savor.env'` — keys are `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET_NAME`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`.)*
 5. Deploy all 5 Edge Functions:
    ```bash
    npx supabase functions deploy media-upload-start
@@ -56,21 +56,21 @@ Garage is installed and active on `tinapple-server` (`ssh tinarchy`):
 - **HTTPS Endpoint:** `https://tinapple-server.tail3dee69.ts.net:10000` via **Tailscale Funnel** (`tailscale funnel --bg --https=10000 http://127.0.0.1:3900`).
   - Devices on your Tailnet connect directly over WireGuard.
   - Supabase Cloud Edge Functions and family/friends' phones (without needing Tailscale installed) connect over Let's Encrypt TLS on `:10000`.
-  - Bucket `family-recipes-media` is **100% private** (`Website access: false`): anonymous requests receive `403 AccessDenied`, and only 1-hour AWS SigV4 presigned URLs issued after Postgres RLS (`can_view_recipe_id`) succeed.
+  - Bucket `savor-media` is **100% private** (`Website access: false`): anonymous requests receive `403 AccessDenied`, and only 1-hour AWS SigV4 presigned URLs issued after Postgres RLS (`can_view_recipe_id`) succeed.
 - **Useful Server Commands (`ssh tinarchy`):**
   ```bash
   sudo systemctl status garage.service
   sudo garage -c /etc/garage.toml status
-  sudo garage -c /etc/garage.toml bucket info family-recipes-media
+  sudo garage -c /etc/garage.toml bucket info savor-media
   sudo tailscale funnel status
-  sudo cat /etc/garage-family-recipes.env
+  sudo cat /etc/garage-savor.env
   ```
 
 ## 4. Google OAuth (for Sideloaded Android APK)
 
 1. In Google Cloud Console → **APIs & Services → Credentials**:
    - Create a **Web application** OAuth Client ID (used as `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`).
-   - Create an **Android** OAuth Client ID for package `com.t1n777.familyrecipes`.
+   - Create an **Android** OAuth Client ID for package `com.t1n777.savor`.
 2. After running your first EAS Android build, grab its keystore SHA-1:
    ```bash
    npx eas-cli credentials --platform android
@@ -79,7 +79,7 @@ Garage is installed and active on `tinapple-server` (`ssh tinarchy`):
 
 ## 5. Push Notifications (Firebase FCM V1)
 
-1. Create a free Firebase project and register Android app `com.t1n777.familyrecipes`.
+1. Create a free Firebase project and register Android app `com.t1n777.savor`.
 2. Generate a Service Account JSON key under **Project Settings → Service accounts**.
 3. Upload it to Expo EAS:
    ```bash
@@ -90,8 +90,8 @@ Garage is installed and active on `tinapple-server` (`ssh tinarchy`):
 ## 6. WhatsApp Invite Redirect Page (GitHub Pages)
 
 1. In GitHub repo **Settings → Pages**, deploy `invite-page/` (or copy `invite-page/index.html` into a `gh-pages` branch).
-2. Set `EXPO_PUBLIC_INVITE_BASE_URL` to your GitHub Pages URL (e.g. `https://t1n777.github.io/family-recipes`).
-3. Invite links shared on WhatsApp look like `https://t1n777.github.io/family-recipes?code=AB3K7P`, which opens `familyrecipes://join/AB3K7P` directly in the app.
+2. Set `EXPO_PUBLIC_INVITE_BASE_URL` to your GitHub Pages URL (e.g. `https://t1n777.github.io/savor`).
+3. Invite links shared on WhatsApp look like `https://t1n777.github.io/savor?code=AB3K7P`, which opens `savor://join/AB3K7P` directly in the app.
 
 ## 7. Build the Android APK & Push Updates
 

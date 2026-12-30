@@ -5,7 +5,7 @@ export interface S3Config {
   region: string; // e.g. garage
   accessKeyId: string;
   secretAccessKey: string;
-  bucket: string; // e.g. family-recipes-media
+  bucket: string; // e.g. savor-media
 }
 
 export interface CompletedPart {
@@ -30,7 +30,7 @@ export function loadS3Config(getEnv: (k: string) => string): S3Config {
     region: tryGetEnv(getEnv, 'S3_REGION', 'garage'),
     accessKeyId: getEnv('S3_ACCESS_KEY_ID'),
     secretAccessKey: getEnv('S3_SECRET_ACCESS_KEY'),
-    bucket: tryGetEnv(getEnv, 'S3_BUCKET_NAME', 'family-recipes-media'),
+    bucket: tryGetEnv(getEnv, 'S3_BUCKET_NAME', 'savor-media'),
   };
 }
 

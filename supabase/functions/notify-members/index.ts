@@ -64,11 +64,11 @@ Deno.serve(async (req) => {
     const messages = recipients.map((r) => ({
       to: r.token,
       sound: 'default',
-      title: 'New Family Recipe',
+      title: 'New Recipe on Savor',
       body: `${r.author_name} added "${r.recipe_title}"`,
       data: {
         recipeId: payload.record?.id,
-        url: `familyrecipes://recipe/${payload.record?.id}`,
+        url: `savor://recipe/${payload.record?.id}`,
       },
     }));
 

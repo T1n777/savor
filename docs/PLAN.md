@@ -1,4 +1,4 @@
-# Family Recipe App: Implementation Plan (v2)
+# Savor: Implementation Plan (v2)
 
 > **Decisions so far:** Android only, installed as an APK (no Play Store). English only. Push notifications for **new recipes only**. Members can add their own recipes. Members can save private copies. A required **Diet** field. **No limit on video length.** Recipe authors can choose to let others edit.
 
@@ -286,7 +286,7 @@ sequenceDiagram
 - **Push (new recipes only):** a database webhook on recipe INSERT calls the `notify-members` Edge Function, which finds every user who can now see the recipe and sends an Expo push. Private recipes and copies never trigger notifications.
 - **Invites:** WhatsApp only makes `https://` links clickable, so each invite has:
   - a **6-character code** to type in, and
-  - an `https://` link to a tiny redirect page on GitHub Pages that opens `familyrecipes://join/CODE` in the app.
+  - an `https://` link to a tiny redirect page on GitHub Pages that opens `savor://join/CODE` in the app.
 
   Codes expire after 7 days and have a use limit.
 
@@ -310,7 +310,7 @@ sequenceDiagram
 ## 8. Repository Layout
 
 ```
-family-recipes/
+savor/
 ├─ app/                       # expo-router screens
 ├─ src/{lib,services,hooks,components,types}/
 ├─ supabase/
@@ -413,4 +413,4 @@ flowchart LR
 
 ## 12. Remaining Open Items
 - Keep **Egg** as the third diet option? (assumed yes)
-- Confirm the repo name and visibility (created as **private** `family-recipes`)
+- Repo name and visibility: **private** `savor` (`https://github.com/T1n777/savor`)

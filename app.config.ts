@@ -2,14 +2,14 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'Family Recipes',
-  slug: 'family-recipes',
+  name: 'Savor',
+  slug: 'savor',
   version: '0.1.0',
   orientation: 'portrait',
-  scheme: 'familyrecipes',
+  scheme: 'savor',
   userInterfaceStyle: 'light',
   android: {
-    package: 'com.t1n777.familyrecipes',
+    package: 'com.t1n777.savor',
     versionCode: 1,
     permissions: [
       'CAMERA',
@@ -23,7 +23,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         autoVerify: false,
         data: [
           {
-            scheme: 'familyrecipes',
+            scheme: 'savor',
             host: 'join',
           },
         ],

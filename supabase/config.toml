@@ -1,4 +1,4 @@
-project_id = "family-recipes"
+project_id = "savor"
 
 [api]
 enabled = true
@@ -13,8 +13,8 @@ major_version = 15
 
 [auth]
 enabled = true
-site_url = "familyrecipes://"
-additional_redirect_urls = ["familyrecipes://**"]
+site_url = "savor://"
+additional_redirect_urls = ["savor://**"]
 jwt_expiry = 3600
 enable_signup = true
 

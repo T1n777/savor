@@ -36,7 +36,7 @@ export default function SignInScreen() {
         <View style={styles.iconCircle}>
           <Ionicons name="restaurant" size={44} color={colors.primary} />
         </View>
-        <Text style={styles.title}>Family Recipes</Text>
+        <Text style={styles.title}>Savor</Text>
         <Text style={styles.subtitle}>
           Keep Mom&apos;s recipes, photos, and videos in one place — and share the right dishes with Family and Friends instantly.
         </Text>

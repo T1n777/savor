@@ -31,7 +31,7 @@ function RootNavigator() {
     }
   }, [session, loading, segments, router]);
 
-  // Handle familyrecipes://join/CODE deep links
+  // Handle savor://join/CODE deep links
   useEffect(() => {
     function handleUrl(url: string | null) {
       if (!url || !session) return;

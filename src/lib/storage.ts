@@ -26,7 +26,7 @@ function resolveStorage(): SyncKeyValueStorage {
     // Dynamically require so Node/Vitest never tries to load native Nitro modules.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mmkvMod = require('react-native-mmkv') as typeof import('react-native-mmkv');
-    const instance = mmkvMod.createMMKV({ id: 'family-recipes' });
+    const instance = mmkvMod.createMMKV({ id: 'savor' });
     resolvedStorage = {
       getItem: (key) => instance.getString(key) ?? null,
       setItem: (key, value) => instance.set(key, value),

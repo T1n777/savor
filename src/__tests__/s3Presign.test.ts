@@ -9,7 +9,7 @@ const TEST_CFG = {
   region: 'garage',
   accessKeyId: 'unit-test-access-id',
   secretAccessKey: 'unit-test-placeholder-not-a-real-key',
-  bucket: 'family-recipes-media',
+  bucket: 'savor-media',
 };
 
 describe('Self-hosted Garage S3 SigV4 presigner', () => {
@@ -42,7 +42,7 @@ describe('Self-hosted Garage S3 SigV4 presigner', () => {
     const parsed = new URL(urlA);
     expect(parsed.origin).toBe('https://tinapple-server.tail3dee69.ts.net:10000');
     expect(parsed.host).toBe('tinapple-server.tail3dee69.ts.net:10000');
-    expect(parsed.pathname).toBe('/family-recipes-media/recipes/abc/media-1/main.mp4');
+    expect(parsed.pathname).toBe('/savor-media/recipes/abc/media-1/main.mp4');
     expect(parsed.searchParams.get('X-Amz-Algorithm')).toBe('AWS4-HMAC-SHA256');
     expect(parsed.searchParams.get('X-Amz-Credential')).toBe(
       'unit-test-access-id/20261230/garage/s3/aws4_request',

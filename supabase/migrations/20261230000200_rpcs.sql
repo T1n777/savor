@@ -1,4 +1,4 @@
--- Family Recipes: transactional RPCs for recipes, revisions, copies, groups, invites, sync & account deletion.
+-- Savor: transactional RPCs for recipes, revisions, copies, groups, invites, sync & account deletion.
 
 -- ---------------------------------------------------------------------------
 -- 1. save_recipe (transactional create/update + optimistic lock + revision)

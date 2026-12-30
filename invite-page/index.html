@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Join Family Recipes Group</title>
+    <title>Join Savor Group</title>
     <style>
       :root {
         --bg: #fff8f1;
@@ -89,13 +89,13 @@
   </head>
   <body>
     <main class="card">
-      <h1>Family Recipes Invite</h1>
+      <h1>Savor Invite</h1>
       <p id="subtitle">You were invited to join a shared family cookbook.</p>
       <div class="code-box" id="codeDisplay">------</div>
-      <a class="btn btn-primary" id="openAppBtn" href="familyrecipes://join">Open in Family Recipes</a>
+      <a class="btn btn-primary" id="openAppBtn" href="savor://join">Open in Savor</a>
       <button class="btn btn-secondary" id="copyBtn" type="button">Copy Invite Code</button>
       <p class="hint">
-        If the app doesn't open automatically, open <strong>Family Recipes</strong>, go to
+        If the app doesn't open automatically, open <strong>Savor</strong>, go to
         <strong>Groups → Join with Code</strong>, and paste the code above.
       </p>
     </main>
@@ -110,7 +110,7 @@
         var subtitle = document.getElementById("subtitle");
 
         if (code) {
-          var deepLink = "familyrecipes://join/" + encodeURIComponent(code);
+          var deepLink = "savor://join/" + encodeURIComponent(code);
           codeEl.textContent = code;
           openBtn.href = deepLink;
           window.location.href = deepLink;
