@@ -1,9 +1,12 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
+const EAS_PROJECT_ID =
+  process.env.EXPO_PUBLIC_EAS_PROJECT_ID || '76147ba1-7c1a-45b4-95f3-ec8ef6a4fdb6';
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Savor',
-  slug: 'savor',
+  slug: 'tin',
   version: '0.1.0',
   orientation: 'portrait',
   scheme: 'savor',
@@ -41,6 +44,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     policy: 'appVersion',
   },
   updates: {
+    url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
     fallbackToCacheTimeout: 0,
   },
   extra: {
@@ -49,7 +53,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '',
     inviteBaseUrl: process.env.EXPO_PUBLIC_INVITE_BASE_URL ?? '',
     eas: {
-      projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID ?? '',
+      projectId: EAS_PROJECT_ID,
     },
   },
 });
