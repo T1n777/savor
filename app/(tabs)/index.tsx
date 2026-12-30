@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   FlatList,
   Pressable,
   RefreshControl,
@@ -15,7 +16,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/authContext';
-import { deleteRecipe, fetchAllVisibleRecipes } from '@/services/recipeService';
+import { deleteRecipes, fetchAllVisibleRecipes } from '@/services/recipeService';
 import { fetchMyGroups } from '@/services/groupService';
 import { fetchMyTags } from '@/services/tagService';
 import { getSignedMediaUrls } from '@/services/mediaService';
@@ -28,6 +29,10 @@ import {
 import { QUERY_KEYS, runVisibilityCheck } from '@/services/syncService';
 import { DietBadge } from '@/components/DietBadge';
 import { FilterDropdownModal } from '@/components/FilterDropdownModal';
+import {
+  SelectionActionBar,
+  type SelectionAction,
+} from '@/components/SelectionActionBar';
 import {
   formatDietLabel,
   formatTagLabel,
@@ -52,6 +57,11 @@ export default function LibraryScreen() {
   const [search, setSearch] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Multi-select state (My Recipes)
+  const [selectionActive, setSelectionActive] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const { data: recipes = [], refetch } = useQuery({
     queryKey: QUERY_KEYS.recipes,
@@ -107,6 +117,49 @@ export default function LibraryScreen() {
     ],
   );
 
+  const selectableIds = useMemo(
+    () => (scope === 'mine' ? filtered.map((r) => r.id) : []),
+    [scope, filtered],
+  );
+
+  const selectableSet = useMemo(() => new Set(selectableIds), [selectableIds]);
+
+  const activeSelectedIds = useMemo(
+    () => selectedIds.filter((id) => selectableSet.has(id)),
+    [selectedIds, selectableSet],
+  );
+
+  const activeSelectedSet = useMemo(
+    () => new Set(activeSelectedIds),
+    [activeSelectedIds],
+  );
+
+  const allSelected =
+    selectableIds.length > 0 &&
+    activeSelectedIds.length === selectableIds.length;
+
+  const exitSelection = useCallback(() => {
+    setSelectionActive(false);
+    setSelectedIds([]);
+  }, []);
+
+  // Exit selection mode when switching away from My Recipes.
+  useEffect(() => {
+    if (scope !== 'mine' && selectionActive) {
+      exitSelection();
+    }
+  }, [scope, selectionActive, exitSelection]);
+
+  // Allow hardware back button on Android to cleanly exit selection mode.
+  useEffect(() => {
+    if (!selectionActive) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      exitSelection();
+      return true;
+    });
+    return () => sub.remove();
+  }, [selectionActive, exitSelection]);
+
   const coverIds = useMemo(
     () =>
       filtered
@@ -149,6 +202,81 @@ export default function LibraryScreen() {
     setTagMatchMode('any');
   }
 
+  function startSelection(recipeId: string) {
+    if (scope !== 'mine') return;
+    setSelectionActive(true);
+    setSelectedIds((prev) =>
+      prev.includes(recipeId) ? prev : [...prev, recipeId],
+    );
+  }
+
+  function toggleSelected(recipeId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(recipeId)
+        ? prev.filter((id) => id !== recipeId)
+        : [...prev, recipeId],
+    );
+  }
+
+  function handleToggleSelectAll() {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(selectableIds);
+    }
+  }
+
+  const confirmBulkDelete = useCallback(() => {
+    const count = activeSelectedIds.length;
+    if (count === 0) return;
+    const singleTitle =
+      count === 1
+        ? filtered.find((r) => r.id === activeSelectedIds[0])?.title
+        : null;
+
+    Alert.alert(
+      singleTitle ? `Delete "${singleTitle}"?` : `Delete ${count} recipes?`,
+      'This removes them for everyone. Members who saved private copies will keep theirs.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: count === 1 ? 'Delete' : `Delete (${count})`,
+          style: 'destructive',
+          onPress: async () => {
+            setBulkBusy(true);
+            try {
+              await deleteRecipes(activeSelectedIds);
+              await qc.invalidateQueries({ queryKey: QUERY_KEYS.recipes });
+              exitSelection();
+            } catch (err) {
+              Alert.alert(
+                'Error',
+                err instanceof Error ? err.message : 'Could not delete recipes',
+              );
+            } finally {
+              setBulkBusy(false);
+            }
+          },
+        },
+      ],
+    );
+  }, [activeSelectedIds, filtered, qc, exitSelection]);
+
+  // Extensible bulk actions bar: add more multi-select actions here later.
+  const selectionActions = useMemo<SelectionAction[]>(
+    () => [
+      {
+        id: 'delete',
+        label: bulkBusy ? 'Deleting…' : 'Delete',
+        icon: 'trash-outline',
+        destructive: true,
+        disabled: bulkBusy,
+        onPress: confirmBulkDelete,
+      },
+    ],
+    [bulkBusy, confirmBulkDelete],
+  );
+
   async function onRefresh() {
     setRefreshing(true);
     try {
@@ -159,56 +287,63 @@ export default function LibraryScreen() {
     }
   }
 
-  function confirmDeleteRecipe(recipe: RecipeSummary) {
-    Alert.alert(
-      `Delete "${recipe.title}"?`,
-      'This removes it for everyone. Members who saved a private copy will keep theirs.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await deleteRecipe(recipe.id);
-              await qc.invalidateQueries({ queryKey: QUERY_KEYS.recipes });
-            } catch (err) {
-              Alert.alert(
-                'Error',
-                err instanceof Error ? err.message : 'Could not delete recipe',
-              );
-            }
-          },
-        },
-      ],
-    );
-  }
-
   function renderCard({ item }: { item: RecipeSummary }) {
     const cover = item.cover_media_id ? signedUrls[item.cover_media_id] : undefined;
     const thumbUri = cover?.thumbUrl ?? cover?.url;
+    const isSelectable = scope === 'mine';
+    const isSelected = selectionActive && activeSelectedSet.has(item.id);
 
     return (
       <Pressable
-        style={styles.card}
-        onPress={() => router.push(`/recipe/${item.id}`)}
+        style={[styles.card, isSelected && styles.cardSelected]}
+        delayLongPress={260}
+        onLongPress={() => {
+          if (isSelectable) startSelection(item.id);
+        }}
+        onPress={() => {
+          if (selectionActive && isSelectable) {
+            toggleSelected(item.id);
+          } else {
+            router.push(`/recipe/${item.id}`);
+          }
+        }}
+        accessibilityState={
+          selectionActive && isSelectable ? { selected: isSelected } : undefined
+        }
       >
-        {thumbUri ? (
-          <Image
-            source={{ uri: thumbUri }}
-            style={styles.thumb}
-            contentFit="cover"
-            cachePolicy="disk"
-          />
-        ) : (
-          <View style={[styles.thumb, styles.thumbPlaceholder]}>
-            <Ionicons
-              name="restaurant-outline"
-              size={26}
-              color={colors.textMuted}
+        <View style={styles.thumbWrap}>
+          {thumbUri ? (
+            <Image
+              source={{ uri: thumbUri }}
+              style={styles.thumb}
+              contentFit="cover"
+              cachePolicy="disk"
             />
-          </View>
-        )}
+          ) : (
+            <View style={[styles.thumb, styles.thumbPlaceholder]}>
+              <Ionicons
+                name="restaurant-outline"
+                size={26}
+                color={colors.textMuted}
+              />
+            </View>
+          )}
+
+          {selectionActive && isSelectable ? (
+            <View
+              style={[
+                styles.checkBadge,
+                isSelected && styles.checkBadgeSelected,
+              ]}
+            >
+              <Ionicons
+                name={isSelected ? 'checkmark' : 'ellipse-outline'}
+                size={isSelected ? 15 : 17}
+                color={isSelected ? '#FFFFFF' : colors.textMuted}
+              />
+            </View>
+          ) : null}
+        </View>
 
         <View style={styles.cardBody}>
           <View style={styles.cardTopRow}>
@@ -239,42 +374,27 @@ export default function LibraryScreen() {
             </Text>
           ) : null}
 
-          {item.tags.length > 0 || scope === 'mine' ? (
-            <View style={styles.cardBottomRow}>
-              <View style={styles.tagRow}>
-                {item.tags.slice(0, 4).map((t) => (
-                  <View
-                    key={t.id}
-                    style={[
-                      styles.tagPill,
-                      {
-                        borderColor: t.color,
-                        backgroundColor: withAlpha(t.color, isDark ? '33' : '16'),
-                      },
-                    ]}
-                  >
-                    {!t.emoji ? (
-                      <View
-                        style={[styles.tagDot, { backgroundColor: t.color }]}
-                      />
-                    ) : null}
-                    <Text style={styles.tagPillText}>{formatTagLabel(t)}</Text>
-                  </View>
-                ))}
-              </View>
-              {scope === 'mine' ? (
-                <Pressable
-                  style={styles.cardDeleteBtn}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    confirmDeleteRecipe(item);
-                  }}
-                  hitSlop={8}
-                  accessibilityLabel={`Delete ${item.title}`}
+          {item.tags.length > 0 ? (
+            <View style={styles.tagRow}>
+              {item.tags.slice(0, 4).map((t) => (
+                <View
+                  key={t.id}
+                  style={[
+                    styles.tagPill,
+                    {
+                      borderColor: t.color,
+                      backgroundColor: withAlpha(t.color, isDark ? '33' : '16'),
+                    },
+                  ]}
                 >
-                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
-                </Pressable>
-              ) : null}
+                  {!t.emoji ? (
+                    <View
+                      style={[styles.tagDot, { backgroundColor: t.color }]}
+                    />
+                  ) : null}
+                  <Text style={styles.tagPillText}>{formatTagLabel(t)}</Text>
+                </View>
+              ))}
             </View>
           ) : null}
         </View>
@@ -309,100 +429,114 @@ export default function LibraryScreen() {
         </Pressable>
       </View>
 
-      {/* 75% Search Bar + 25% Filter Dropdown */}
-      <View style={styles.searchFilterRow}>
-        <View style={styles.searchWrap}>
-          <Ionicons name="search-outline" size={18} color={colors.textMuted} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search recipes, ingredients..."
-            placeholderTextColor={colors.textMuted}
-            value={search}
-            onChangeText={setSearch}
-          />
-          {search ? (
-            <Pressable onPress={() => setSearch('')} hitSlop={6}>
-              <Ionicons name="close-circle" size={18} color={colors.textMuted} />
-            </Pressable>
-          ) : null}
-        </View>
+      {selectionActive ? (
+        <SelectionActionBar
+          selectedCount={activeSelectedIds.length}
+          totalSelectableCount={selectableIds.length}
+          allSelected={allSelected}
+          onToggleSelectAll={handleToggleSelectAll}
+          onCancel={exitSelection}
+          actions={selectionActions}
+        />
+      ) : (
+        <>
+          {/* 75% Search Bar + 25% Filter Dropdown */}
+          <View style={styles.searchFilterRow}>
+            <View style={styles.searchWrap}>
+              <Ionicons name="search-outline" size={18} color={colors.textMuted} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search recipes, ingredients..."
+                placeholderTextColor={colors.textMuted}
+                value={search}
+                onChangeText={setSearch}
+              />
+              {search ? (
+                <Pressable onPress={() => setSearch('')} hitSlop={6}>
+                  <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                </Pressable>
+              ) : null}
+            </View>
 
-        <Pressable
-          style={[
-            styles.filterDropdownBtn,
-            activeFilterCount > 0 && styles.filterDropdownBtnActive,
-          ]}
-          onPress={() => setFilterOpen(true)}
-          accessibilityLabel="Open category and diet filters"
-        >
-          <Text
-            style={[
-              styles.filterDropdownText,
-              activeFilterCount > 0 && styles.filterDropdownTextActive,
-            ]}
-            numberOfLines={1}
-          >
-            {activeFilterCount > 0 ? `Filter (${activeFilterCount})` : 'Filter'}
-          </Text>
-          <Ionicons
-            name="chevron-down"
-            size={15}
-            color={activeFilterCount > 0 ? colors.primaryDark : colors.textMuted}
-          />
-        </Pressable>
-      </View>
-
-      {/* Active Filter Summary Strip (only shown when filters are applied) */}
-      {activeFilterCount > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ flexGrow: 0 }}
-          contentContainerStyle={styles.activeFiltersRow}
-        >
-          {selectedDiets.map((d) => (
             <Pressable
-              key={d}
-              onPress={() => toggleDiet(d)}
-              style={styles.activeChip}
+              style={[
+                styles.filterDropdownBtn,
+                activeFilterCount > 0 && styles.filterDropdownBtnActive,
+              ]}
+              onPress={() => setFilterOpen(true)}
+              accessibilityLabel="Open category and diet filters"
             >
-              <Text style={styles.activeChipText}>{formatDietLabel(d)}</Text>
-              <Ionicons name="close" size={13} color={colors.primaryDark} />
-            </Pressable>
-          ))}
-          {selectedTags.map((tagName) => {
-            const meta = categoryLookup.get(tagName.toLowerCase());
-            const label = meta ? formatTagLabel(meta) : tagName;
-            return (
-              <Pressable
-                key={tagName}
-                onPress={() => toggleTag(tagName)}
-                style={styles.activeChip}
+              <Text
+                style={[
+                  styles.filterDropdownText,
+                  activeFilterCount > 0 && styles.filterDropdownTextActive,
+                ]}
+                numberOfLines={1}
               >
-                <Text style={styles.activeChipText}>{label}</Text>
-                <Ionicons name="close" size={13} color={colors.primaryDark} />
-              </Pressable>
-            );
-          })}
-          {activeGroupName ? (
-            <Pressable
-              onPress={() => setSelectedGroupId(null)}
-              style={styles.activeChip}
-            >
-              <Text style={styles.activeChipText}>{activeGroupName}</Text>
-              <Ionicons name="close" size={13} color={colors.primaryDark} />
+                {activeFilterCount > 0 ? `Filter (${activeFilterCount})` : 'Filter'}
+              </Text>
+              <Ionicons
+                name="chevron-down"
+                size={15}
+                color={activeFilterCount > 0 ? colors.primaryDark : colors.textMuted}
+              />
             </Pressable>
+          </View>
+
+          {/* Active Filter Summary Strip (only shown when filters are applied) */}
+          {activeFilterCount > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ flexGrow: 0 }}
+              contentContainerStyle={styles.activeFiltersRow}
+            >
+              {selectedDiets.map((d) => (
+                <Pressable
+                  key={d}
+                  onPress={() => toggleDiet(d)}
+                  style={styles.activeChip}
+                >
+                  <Text style={styles.activeChipText}>{formatDietLabel(d)}</Text>
+                  <Ionicons name="close" size={13} color={colors.primaryDark} />
+                </Pressable>
+              ))}
+              {selectedTags.map((tagName) => {
+                const meta = categoryLookup.get(tagName.toLowerCase());
+                const label = meta ? formatTagLabel(meta) : tagName;
+                return (
+                  <Pressable
+                    key={tagName}
+                    onPress={() => toggleTag(tagName)}
+                    style={styles.activeChip}
+                  >
+                    <Text style={styles.activeChipText}>{label}</Text>
+                    <Ionicons name="close" size={13} color={colors.primaryDark} />
+                  </Pressable>
+                );
+              })}
+              {activeGroupName ? (
+                <Pressable
+                  onPress={() => setSelectedGroupId(null)}
+                  style={styles.activeChip}
+                >
+                  <Text style={styles.activeChipText}>{activeGroupName}</Text>
+                  <Ionicons name="close" size={13} color={colors.primaryDark} />
+                </Pressable>
+              ) : null}
+              <Pressable onPress={clearAllFilters} style={styles.clearChipsBtn}>
+                <Text style={styles.clearChipsText}>Clear</Text>
+              </Pressable>
+            </ScrollView>
           ) : null}
-          <Pressable onPress={clearAllFilters} style={styles.clearChipsBtn}>
-            <Text style={styles.clearChipsText}>Clear</Text>
-          </Pressable>
-        </ScrollView>
-      ) : null}
+        </>
+      )}
 
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
         renderItem={renderCard}
+        extraData={{ selectionActive, selectedIds }}
         contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl
@@ -432,13 +566,15 @@ export default function LibraryScreen() {
         }
       />
 
-      <Pressable
-        style={styles.fab}
-        onPress={() => router.push('/recipe/edit/new')}
-        accessibilityLabel="Create new recipe"
-      >
-        <Ionicons name="add" size={28} color="#FFFFFF" />
-      </Pressable>
+      {!selectionActive ? (
+        <Pressable
+          style={styles.fab}
+          onPress={() => router.push('/recipe/edit/new')}
+          accessibilityLabel="Create new recipe"
+        >
+          <Ionicons name="add" size={28} color="#FFFFFF" />
+        </Pressable>
+      ) : null}
 
       <FilterDropdownModal
         visible={filterOpen}
@@ -589,6 +725,14 @@ const makeStyles = (colors: ThemeColors) =>
       borderColor: colors.border,
       overflow: 'hidden',
     },
+    cardSelected: {
+      borderColor: colors.primary,
+      borderWidth: 1.5,
+      backgroundColor: colors.primarySoft,
+    },
+    thumbWrap: {
+      position: 'relative',
+    },
     thumb: {
       width: 96,
       height: 96,
@@ -597,6 +741,23 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: colors.surfaceAlt,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    checkBadge: {
+      position: 'absolute',
+      top: 8,
+      left: 8,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkBadgeSelected: {
+      backgroundColor: colors.primary,
+      borderColor: '#FFFFFF',
     },
     cardBody: {
       flex: 1,
@@ -625,26 +786,11 @@ const makeStyles = (colors: ThemeColors) =>
       fontSize: 12,
       color: colors.textMuted,
     },
-    cardBottomRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 8,
-      marginTop: 2,
-    },
     tagRow: {
-      flex: 1,
       flexDirection: 'row',
       flexWrap: 'wrap',
       gap: 5,
-    },
-    cardDeleteBtn: {
-      width: 30,
-      height: 30,
-      borderRadius: 9,
-      backgroundColor: colors.dangerSoft,
-      alignItems: 'center',
-      justifyContent: 'center',
+      marginTop: 2,
     },
     tagPill: {
       flexDirection: 'row',

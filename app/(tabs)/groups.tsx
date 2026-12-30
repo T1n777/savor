@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   FlatList,
   Modal,
   Pressable,
@@ -14,8 +15,12 @@ import { useRouter } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/authContext';
-import { deleteGroup, fetchMyGroups } from '@/services/groupService';
+import { deleteGroups, fetchMyGroups } from '@/services/groupService';
 import { QUERY_KEYS, runVisibilityCheck } from '@/services/syncService';
+import {
+  SelectionActionBar,
+  type SelectionAction,
+} from '@/components/SelectionActionBar';
 import {
   DIET_LIMIT_LABELS,
   SHARE_MODE_LABELS,
@@ -34,11 +39,51 @@ export default function GroupsScreen() {
   const [joinVisible, setJoinVisible] = useState(false);
   const [joinCode, setJoinCode] = useState('');
 
+  // Multi-select state (owned groups)
+  const [selectionActive, setSelectionActive] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
   const { data: groups = [], isRefetching, refetch } = useQuery({
     queryKey: QUERY_KEYS.groups,
     queryFn: () => fetchMyGroups(userId),
     enabled: Boolean(userId),
   });
+
+  const selectableIds = useMemo(
+    () => groups.filter((g) => g.my_role === 'owner').map((g) => g.id),
+    [groups],
+  );
+
+  const selectableSet = useMemo(() => new Set(selectableIds), [selectableIds]);
+
+  const activeSelectedIds = useMemo(
+    () => selectedIds.filter((id) => selectableSet.has(id)),
+    [selectedIds, selectableSet],
+  );
+
+  const activeSelectedSet = useMemo(
+    () => new Set(activeSelectedIds),
+    [activeSelectedIds],
+  );
+
+  const allSelected =
+    selectableIds.length > 0 &&
+    activeSelectedIds.length === selectableIds.length;
+
+  const exitSelection = useCallback(() => {
+    setSelectionActive(false);
+    setSelectedIds([]);
+  }, []);
+
+  useEffect(() => {
+    if (!selectionActive) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      exitSelection();
+      return true;
+    });
+    return () => sub.remove();
+  }, [selectionActive, exitSelection]);
 
   function handleJoinSubmit() {
     const clean = joinCode.trim().toUpperCase();
@@ -48,62 +93,131 @@ export default function GroupsScreen() {
     router.push(`/join/${clean}`);
   }
 
-  function confirmDeleteGroup(group: GroupSummary) {
+  function startSelection(groupId: string) {
+    setSelectionActive(true);
+    setSelectedIds((prev) =>
+      prev.includes(groupId) ? prev : [...prev, groupId],
+    );
+  }
+
+  function toggleSelected(groupId: string) {
+    setSelectedIds((prev) =>
+      prev.includes(groupId)
+        ? prev.filter((id) => id !== groupId)
+        : [...prev, groupId],
+    );
+  }
+
+  function handleToggleSelectAll() {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(selectableIds);
+    }
+  }
+
+  const confirmBulkDelete = useCallback(() => {
+    const count = activeSelectedIds.length;
+    if (count === 0) return;
+    const singleName =
+      count === 1
+        ? groups.find((g) => g.id === activeSelectedIds[0])?.name
+        : null;
+
     Alert.alert(
-      `Delete "${group.name}"?`,
-      'This removes the group for all members and stops sharing recipes through it. Everyone keeps their own recipes and saved private copies.',
+      singleName ? `Delete "${singleName}"?` : `Delete ${count} groups?`,
+      'This removes them for all members and stops sharing recipes through them. Everyone keeps their own recipes and saved private copies.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Delete Group',
+          text: count === 1 ? 'Delete Group' : `Delete (${count})`,
           style: 'destructive',
           onPress: async () => {
+            setBulkBusy(true);
             try {
-              await deleteGroup(group.id);
+              await deleteGroups(activeSelectedIds);
               await runVisibilityCheck();
               await Promise.all([
                 qc.invalidateQueries({ queryKey: QUERY_KEYS.groups }),
                 qc.invalidateQueries({ queryKey: QUERY_KEYS.recipes }),
               ]);
+              exitSelection();
             } catch (err) {
               Alert.alert(
                 'Error',
-                err instanceof Error ? err.message : 'Could not delete group',
+                err instanceof Error ? err.message : 'Could not delete groups',
               );
+            } finally {
+              setBulkBusy(false);
             }
           },
         },
       ],
     );
-  }
+  }, [activeSelectedIds, groups, qc, exitSelection]);
+
+  // Extensible bulk actions bar: add more multi-select actions here later.
+  const selectionActions = useMemo<SelectionAction[]>(
+    () => [
+      {
+        id: 'delete',
+        label: bulkBusy ? 'Deleting…' : 'Delete',
+        icon: 'trash-outline',
+        destructive: true,
+        disabled: bulkBusy,
+        onPress: confirmBulkDelete,
+      },
+    ],
+    [bulkBusy, confirmBulkDelete],
+  );
 
   function renderGroup({ item }: { item: GroupSummary }) {
+    const isOwner = item.my_role === 'owner';
+    const isSelected = selectionActive && activeSelectedSet.has(item.id);
+    const dimmedInSelection = selectionActive && !isOwner;
+
     return (
       <Pressable
-        style={styles.card}
-        onPress={() => router.push(`/group/${item.id}`)}
+        style={[
+          styles.card,
+          isSelected && styles.cardSelected,
+          dimmedInSelection && styles.cardDimmed,
+        ]}
+        delayLongPress={260}
+        onLongPress={() => {
+          if (isOwner) startSelection(item.id);
+        }}
+        onPress={() => {
+          if (selectionActive) {
+            if (isOwner) toggleSelected(item.id);
+          } else {
+            router.push(`/group/${item.id}`);
+          }
+        }}
+        accessibilityState={
+          selectionActive && isOwner ? { selected: isSelected } : undefined
+        }
       >
         <View style={styles.cardHeader}>
-          <Text style={styles.groupName}>{item.name}</Text>
-          <View style={styles.headerRight}>
-            <View style={styles.roleBadge}>
-              <Text style={styles.roleText}>
-                {item.my_role === 'owner' ? 'Owner' : 'Member'}
-              </Text>
+          {selectionActive && isOwner ? (
+            <View
+              style={[
+                styles.checkBadge,
+                isSelected && styles.checkBadgeSelected,
+              ]}
+            >
+              <Ionicons
+                name={isSelected ? 'checkmark' : 'ellipse-outline'}
+                size={isSelected ? 15 : 17}
+                color={isSelected ? '#FFFFFF' : colors.textMuted}
+              />
             </View>
-            {item.my_role === 'owner' ? (
-              <Pressable
-                style={styles.deleteIconBtn}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  confirmDeleteGroup(item);
-                }}
-                hitSlop={8}
-                accessibilityLabel={`Delete ${item.name}`}
-              >
-                <Ionicons name="trash-outline" size={16} color={colors.danger} />
-              </Pressable>
-            ) : null}
+          ) : null}
+          <Text style={styles.groupName}>{item.name}</Text>
+          <View style={styles.roleBadge}>
+            <Text style={styles.roleText}>
+              {isOwner ? 'Owner' : 'Member'}
+            </Text>
           </View>
         </View>
 
@@ -130,27 +244,39 @@ export default function GroupsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.topActions}>
-        <Pressable
-          style={styles.primaryBtn}
-          onPress={() => router.push('/group/new')}
-        >
-          <Ionicons name="add-circle-outline" size={19} color="#FFFFFF" />
-          <Text style={styles.primaryBtnText}>Create Group</Text>
-        </Pressable>
-        <Pressable
-          style={styles.secondaryBtn}
-          onPress={() => setJoinVisible(true)}
-        >
-          <Ionicons name="key-outline" size={18} color={colors.primaryDark} />
-          <Text style={styles.secondaryBtnText}>Join with Code</Text>
-        </Pressable>
-      </View>
+      {selectionActive ? (
+        <SelectionActionBar
+          selectedCount={activeSelectedIds.length}
+          totalSelectableCount={selectableIds.length}
+          allSelected={allSelected}
+          onToggleSelectAll={handleToggleSelectAll}
+          onCancel={exitSelection}
+          actions={selectionActions}
+        />
+      ) : (
+        <View style={styles.topActions}>
+          <Pressable
+            style={styles.primaryBtn}
+            onPress={() => router.push('/group/new')}
+          >
+            <Ionicons name="add-circle-outline" size={19} color="#FFFFFF" />
+            <Text style={styles.primaryBtnText}>Create Group</Text>
+          </Pressable>
+          <Pressable
+            style={styles.secondaryBtn}
+            onPress={() => setJoinVisible(true)}
+          >
+            <Ionicons name="key-outline" size={18} color={colors.primaryDark} />
+            <Text style={styles.secondaryBtnText}>Join with Code</Text>
+          </Pressable>
+        </View>
+      )}
 
       <FlatList
         data={groups}
         keyExtractor={(g) => g.id}
         renderItem={renderGroup}
+        extraData={{ selectionActive, selectedIds }}
         contentContainerStyle={styles.list}
         refreshControl={
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={colors.primary} />
@@ -236,14 +362,35 @@ const makeStyles = (colors: ThemeColors) =>
       padding: 16,
       gap: 10,
     },
+    cardSelected: {
+      borderColor: colors.primary,
+      borderWidth: 1.5,
+      backgroundColor: colors.primarySoft,
+    },
+    cardDimmed: {
+      opacity: 0.5,
+    },
     cardHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       gap: 8,
     },
+    checkBadge: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.bg,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkBadgeSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
     groupName: { fontSize: 18, fontWeight: '800', color: colors.text, flex: 1 },
-    headerRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     roleBadge: {
       backgroundColor: colors.surfaceAlt,
       borderRadius: 999,
@@ -251,14 +398,6 @@ const makeStyles = (colors: ThemeColors) =>
       paddingVertical: 3,
     },
     roleText: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
-    deleteIconBtn: {
-      width: 30,
-      height: 30,
-      borderRadius: 9,
-      backgroundColor: colors.dangerSoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     pill: {
       flexDirection: 'row',

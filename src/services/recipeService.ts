@@ -333,6 +333,12 @@ export async function deleteRecipe(recipeId: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export async function deleteRecipes(recipeIds: string[]): Promise<void> {
+  if (recipeIds.length === 0) return;
+  const { error } = await supabase.from('recipes').delete().in('id', recipeIds);
+  if (error) throw new Error(error.message);
+}
+
 export async function copyRecipe(recipeId: string): Promise<string> {
   const { data, error } = await supabase.rpc('copy_recipe', {
     p_recipe_id: recipeId,
