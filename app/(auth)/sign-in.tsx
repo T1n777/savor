@@ -103,7 +103,7 @@ const makeStyles = (colors: ThemeColors) =>
       width: 68,
       height: 68,
       borderRadius: 22,
-      backgroundColor: '#C75C32',
+      backgroundColor: '#141418',
       alignItems: 'center',
       justifyContent: 'center',
       padding: 12,

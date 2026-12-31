@@ -18,7 +18,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       monochromeImage: './assets/monochrome-icon.png',
-      backgroundColor: '#C75C32',
+      backgroundColor: '#141418',
     },
     permissions: [
       'CAMERA',
