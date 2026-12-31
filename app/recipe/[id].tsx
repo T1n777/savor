@@ -14,6 +14,7 @@ import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/lib/authContext';
 import { copyRecipe, deleteRecipe, fetchRecipeDetail } from '@/services/recipeService';
+import { createTag, fetchMyTags } from '@/services/tagService';
 import { getSignedMediaUrls } from '@/services/mediaService';
 import { QUERY_KEYS } from '@/services/syncService';
 import { DietBadge } from '@/components/DietBadge';
@@ -25,6 +26,7 @@ import {
   formatTagLabel,
   type IngredientItem,
   type StepItem,
+  type Tag,
   type TextItem,
 } from '@/types/domain';
 import {
@@ -47,12 +49,24 @@ export default function RecipeDetailScreen() {
   const [cookingOpen, setCookingOpen] = useState(false);
   const [copying, setCopying] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [importingTagId, setImportingTagId] = useState<string | null>(null);
 
   const { data: recipe, isLoading, error } = useQuery({
     queryKey: QUERY_KEYS.recipeDetail(id ?? ''),
     queryFn: () => fetchRecipeDetail(id!, userId),
     enabled: Boolean(id && userId),
   });
+
+  const { data: myTags = [] } = useQuery({
+    queryKey: QUERY_KEYS.tags,
+    queryFn: () => fetchMyTags(userId),
+    enabled: Boolean(userId),
+  });
+
+  const myTagNamesLower = useMemo(
+    () => new Set(myTags.map((t) => t.name.trim().toLowerCase())),
+    [myTags],
+  );
 
   const readyMediaIds = useMemo(
     () =>
@@ -74,10 +88,14 @@ export default function RecipeDetailScreen() {
     setCopying(true);
     try {
       const copyId = await copyRecipe(recipe.id);
-      await qc.invalidateQueries({ queryKey: QUERY_KEYS.recipes });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: QUERY_KEYS.recipes }),
+        qc.invalidateQueries({ queryKey: QUERY_KEYS.tags }),
+        qc.invalidateQueries({ queryKey: QUERY_KEYS.tagUsage }),
+      ]);
       Alert.alert(
         'Saved Private Copy',
-        'This copy is private and editable only by you.',
+        'This copy is private and editable only by you. Any new categories on it were added to your Categories tab.',
         [{ text: 'OK', onPress: () => router.replace(`/recipe/${copyId}`) }],
       );
     } catch (err) {
@@ -85,6 +103,37 @@ export default function RecipeDetailScreen() {
     } finally {
       setCopying(false);
     }
+  }
+
+  function handleImportCategory(tag: Tag) {
+    if (!userId) return;
+    Alert.alert(
+      `Add "${formatTagLabel(tag)}" to your Categories?`,
+      'Copies its name, emoji, and custom color into your own Categories tab.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Add Category',
+          onPress: async () => {
+            setImportingTagId(tag.id);
+            try {
+              await createTag(userId, tag.name, tag.color, tag.emoji ?? null);
+              await Promise.all([
+                qc.invalidateQueries({ queryKey: QUERY_KEYS.tags }),
+                qc.invalidateQueries({ queryKey: QUERY_KEYS.tagUsage }),
+              ]);
+            } catch (err) {
+              Alert.alert(
+                'Error',
+                err instanceof Error ? err.message : 'Could not add category',
+              );
+            } finally {
+              setImportingTagId(null);
+            }
+          },
+        },
+      ],
+    );
   }
 
   function handleDeleteRecipe() {
@@ -206,23 +255,57 @@ export default function RecipeDetailScreen() {
           {/* Diet + Categories row */}
           <View style={styles.badgeRow}>
             <DietBadge diet={recipe.diet} />
-            {recipe.tags.map((t) => (
-              <View
-                key={t.id}
-                style={[
-                  styles.tagPill,
-                  {
-                    backgroundColor: withAlpha(t.color, isDark ? '3D' : '22'),
-                  },
-                ]}
-              >
-                {!t.emoji ? (
-                  <View style={[styles.tagDot, { backgroundColor: t.color }]} />
-                ) : null}
-                <Text style={styles.tagPillText}>{formatTagLabel(t)}</Text>
-              </View>
-            ))}
+            {recipe.tags.map((t) => {
+              const canImport =
+                !isOwner && !myTagNamesLower.has(t.name.trim().toLowerCase());
+              const pillStyle = [
+                styles.tagPill,
+                {
+                  backgroundColor: withAlpha(t.color, isDark ? '3D' : '22'),
+                },
+              ];
+
+              if (canImport) {
+                return (
+                  <Pressable
+                    key={t.id}
+                    disabled={importingTagId === t.id}
+                    onPress={() => handleImportCategory(t)}
+                    style={pillStyle}
+                    accessibilityLabel={`Add ${t.name} to your categories`}
+                  >
+                    {!t.emoji ? (
+                      <View style={[styles.tagDot, { backgroundColor: t.color }]} />
+                    ) : null}
+                    <Text style={styles.tagPillText}>{formatTagLabel(t)}</Text>
+                    <Ionicons
+                      name="add-circle-outline"
+                      size={14}
+                      color={colors.text}
+                    />
+                  </Pressable>
+                );
+              }
+
+              return (
+                <View key={t.id} style={pillStyle}>
+                  {!t.emoji ? (
+                    <View style={[styles.tagDot, { backgroundColor: t.color }]} />
+                  ) : null}
+                  <Text style={styles.tagPillText}>{formatTagLabel(t)}</Text>
+                </View>
+              );
+            })}
           </View>
+
+          {!isOwner &&
+          recipe.tags.some(
+            (t) => !myTagNamesLower.has(t.name.trim().toLowerCase()),
+          ) ? (
+            <Text style={styles.importHint}>
+              Tap a category with + to add it to your own Categories.
+            </Text>
+          ) : null}
 
           {recipe.copied_from_author ? (
             <View style={styles.copyBanner}>
@@ -442,6 +525,12 @@ const makeStyles = (colors: ThemeColors) =>
     },
     tagDot: { width: 7, height: 7, borderRadius: 4 },
     tagPillText: { fontSize: 12, fontWeight: '700', color: colors.text },
+    importHint: {
+      fontSize: 12,
+      fontStyle: 'italic',
+      color: colors.textMuted,
+      marginTop: -8,
+    },
     copyBanner: {
       flexDirection: 'row',
       alignItems: 'center',

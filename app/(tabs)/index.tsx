@@ -92,10 +92,13 @@ export default function LibraryScreen() {
     enabled: Boolean(userId),
   });
 
-  const availableCategories = useMemo(
-    () => uniqueCategories(recipes, scope === 'mine' ? myTags : []),
-    [recipes, myTags, scope],
-  );
+  const availableCategories = useMemo(() => {
+    const scopedRecipes =
+      scope === 'mine'
+        ? recipes.filter((r) => r.owner_id === userId)
+        : recipes.filter((r) => r.owner_id !== userId);
+    return uniqueCategories(scopedRecipes, scope === 'mine' ? myTags : []);
+  }, [recipes, myTags, scope, userId]);
 
   const categoryLookup = useMemo(() => {
     const map = new Map<string, (typeof availableCategories)[number]>();

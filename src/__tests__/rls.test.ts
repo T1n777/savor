@@ -510,4 +510,54 @@ describe('Postgres RLS, sharing, editing & versioning (docs/PLAN.md §10)', () =
     });
     expect(queuedAfterAllDeleted).toEqual(['recipes/upma/main.mp4', 'recipes/upma/thumb.jpg']);
   });
+
+  it('matches existing categories and imports missing custom categories on copy_recipe', async () => {
+    const { code } = await createGroupAndInvite(db, MOM_ID, 'Family', 'any', 'everyone');
+    await joinGroup(db, DAD_ID, code, 'all');
+
+    // Mom creates a custom category Dad does not have yet
+    const festivalTagId = await asUser(db, MOM_ID, async (tx) => {
+      const res = await tx.query<{ id: string }>(
+        `insert into public.tags (owner_id, name, color, emoji, is_default)
+         values ($1, 'Festival', '#7C3AED', '🎉', false)
+         returning id`,
+        [MOM_ID],
+      );
+      return res.rows[0].id;
+    });
+
+    const momRecipe = await saveRecipe(db, MOM_ID, {
+      title: 'Holige',
+      diet: 'veg',
+      tag_ids: [curryTag, festivalTagId],
+    });
+
+    // Dad saves a copy -> reuses his own Curry tag and imports 🎉 Festival into his library
+    const copyId = await asUser(db, DAD_ID, async (tx) => {
+      const res = await tx.query<{ id: string }>(`select public.copy_recipe($1) as id`, [momRecipe.id]);
+      return res.rows[0].id;
+    });
+
+    const dadCopyTags = await asUser(db, DAD_ID, async (tx) => {
+      const res = await tx.query<{ id: string; owner_id: string; name: string; color: string; emoji: string | null }>(
+        `select t.id, t.owner_id, t.name, t.color, t.emoji
+         from public.recipe_tags rt
+         join public.tags t on t.id = rt.tag_id
+         where rt.recipe_id = $1
+         order by t.name`,
+        [copyId],
+      );
+      return res.rows;
+    });
+
+    expect(dadCopyTags).toHaveLength(2);
+    expect(dadCopyTags[0].id).toBe(dadCurryTag);
+    expect(dadCopyTags[0].owner_id).toBe(DAD_ID);
+    expect(dadCopyTags[1]).toMatchObject({
+      owner_id: DAD_ID,
+      name: 'Festival',
+      color: '#7C3AED',
+      emoji: '🎉',
+    });
+  });
 });
