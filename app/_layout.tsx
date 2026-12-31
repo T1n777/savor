@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, LogBox, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
@@ -10,6 +10,11 @@ import { queryClient, queryPersister } from '@/lib/queryClient';
 import { useForegroundSync, useRealtimeSync } from '@/services/syncService';
 import { UploadQueueBanner } from '@/components/UploadQueueBanner';
 import { ThemeProvider, useTheme } from '@/lib/theme';
+
+// Mirror Expo's Expo.fx suppression for standard Gradle debug builds (never runs in release builds).
+if (__DEV__ && LogBox?.ignoreLogs) {
+  LogBox.ignoreLogs([/Open debugger to view warnings/]);
+}
 
 export const unstable_settings = {
   anchor: '(tabs)',

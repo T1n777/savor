@@ -113,9 +113,13 @@ export function useForegroundSync(userId: string | null): void {
   }, [userId]);
 }
 
+let registeredPushUserId: string | null = null;
+
 export async function registerPushToken(userId: string): Promise<void> {
   if (!isSupabaseConfigured() || !getNotificationsPref()) return;
   if (Platform.OS === 'web') return;
+  if (registeredPushUserId === userId) return;
+  registeredPushUserId = userId;
 
   try {
     const Notifications = await import('expo-notifications');
@@ -146,6 +150,7 @@ export async function registerPushToken(userId: string): Promise<void> {
 }
 
 export async function unregisterPushToken(userId: string): Promise<void> {
+  registeredPushUserId = null;
   if (!isSupabaseConfigured()) return;
   await supabase.from('push_tokens').delete().eq('user_id', userId);
 }
