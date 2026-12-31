@@ -37,6 +37,24 @@ export function formatTagLabel(tag: { name: string; emoji?: string | null }): st
   return cleanEmoji ? `${cleanEmoji} ${tag.name}` : tag.name;
 }
 
+export function formatIngredientQuantity(
+  item: Pick<IngredientItem, 'qty' | 'unit'>,
+): string {
+  return [item.qty?.trim(), item.unit?.trim()].filter(Boolean).join(' ');
+}
+
+export function formatIngredientLine(item: IngredientItem): string {
+  const name = item.name?.trim() ?? '';
+  const quantity = formatIngredientQuantity(item);
+  const note = item.note?.trim() ?? '';
+
+  const main =
+    name && quantity ? `${name} - ${quantity}` : name || quantity;
+
+  if (!main) return note;
+  return note ? `${main} (${note})` : main;
+}
+
 export const DIET_LIMIT_LABELS: Record<DietLimit, string> = {
   any: 'Any diet',
   veg: 'Veg only',

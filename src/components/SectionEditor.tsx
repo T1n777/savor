@@ -127,79 +127,71 @@ export function SectionEditor({
           </View>
 
           {section.kind === 'ingredients'
-            ? (section.items as IngredientItem[]).map((item, idx) => (
-                <View key={idx} style={styles.itemTile}>
-                  <View style={styles.row}>
-                    <TextInput
-                      style={[styles.input, { flex: 1 }]}
-                      placeholder="Qty"
-                      placeholderTextColor={colors.textMuted}
-                      value={item.qty}
-                      onChangeText={(qty) =>
-                        dispatch({
-                          type: 'updateItem',
-                          sectionId: section.id,
-                          itemIndex: idx,
-                          patch: { qty },
-                        })
-                      }
-                    />
-                    <TextInput
-                      style={[styles.input, { flex: 1.2 }]}
-                      placeholder="Unit"
-                      placeholderTextColor={colors.textMuted}
-                      value={item.unit}
-                      onChangeText={(unit) =>
-                        dispatch({
-                          type: 'updateItem',
-                          sectionId: section.id,
-                          itemIndex: idx,
-                          patch: { unit },
-                        })
-                      }
-                    />
-                    <Pressable
-                      onPress={() =>
-                        dispatch({ type: 'removeItem', sectionId: section.id, itemIndex: idx })
-                      }
-                      style={styles.smallRemoveBtn}
-                      hitSlop={6}
-                    >
-                      <Ionicons name="close" size={16} color={colors.textMuted} />
-                    </Pressable>
+            ? (section.items as IngredientItem[]).map((item, idx) => {
+                const quantityValue = item.unit?.trim()
+                  ? [item.qty, item.unit].filter(Boolean).join(' ')
+                  : item.qty;
+
+                return (
+                  <View key={idx} style={styles.itemTile}>
+                    <View style={styles.row}>
+                      <TextInput
+                        style={[styles.input, { flex: 1 }]}
+                        placeholder="Ingredient (e.g. Eggs, Salt, Toor dal)"
+                        placeholderTextColor={colors.textMuted}
+                        value={item.name}
+                        onChangeText={(name) =>
+                          dispatch({
+                            type: 'updateItem',
+                            sectionId: section.id,
+                            itemIndex: idx,
+                            patch: { name },
+                          })
+                        }
+                      />
+                      <Pressable
+                        onPress={() =>
+                          dispatch({ type: 'removeItem', sectionId: section.id, itemIndex: idx })
+                        }
+                        style={styles.smallRemoveBtn}
+                        hitSlop={6}
+                      >
+                        <Ionicons name="close" size={16} color={colors.textMuted} />
+                      </Pressable>
+                    </View>
+                    <View style={styles.row}>
+                      <TextInput
+                        style={[styles.input, { flex: 1 }]}
+                        placeholder="Quantity (e.g. 2, 1 cup, to taste)"
+                        placeholderTextColor={colors.textMuted}
+                        value={quantityValue}
+                        onChangeText={(qty) =>
+                          dispatch({
+                            type: 'updateItem',
+                            sectionId: section.id,
+                            itemIndex: idx,
+                            patch: { qty, unit: '' },
+                          })
+                        }
+                      />
+                      <TextInput
+                        style={[styles.input, { flex: 1 }]}
+                        placeholder="Note (e.g. soaked)"
+                        placeholderTextColor={colors.textMuted}
+                        value={item.note ?? ''}
+                        onChangeText={(note) =>
+                          dispatch({
+                            type: 'updateItem',
+                            sectionId: section.id,
+                            itemIndex: idx,
+                            patch: { note },
+                          })
+                        }
+                      />
+                    </View>
                   </View>
-                  <View style={styles.row}>
-                    <TextInput
-                      style={[styles.input, { flex: 2 }]}
-                      placeholder="Ingredient (e.g. Toor dal)"
-                      placeholderTextColor={colors.textMuted}
-                      value={item.name}
-                      onChangeText={(name) =>
-                        dispatch({
-                          type: 'updateItem',
-                          sectionId: section.id,
-                          itemIndex: idx,
-                          patch: { name },
-                        })
-                      }
-                    />
-                    <TextInput
-                      style={[styles.input, { flex: 1.2 }]}
-                      placeholder="Note"
-                      placeholderTextColor={colors.textMuted}
-                      value={item.note ?? ''}
-                      onChangeText={(note) =>
-                        dispatch({
-                          type: 'updateItem',
-                          sectionId: section.id,
-                          itemIndex: idx,
-                          patch: { note },
-                        })
-                      }
-                    />
-                  </View>
-                </View>
-              ))
+                );
+              })
             : null}
 
           {section.kind === 'steps'

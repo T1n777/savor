@@ -21,6 +21,7 @@ import { MediaCarousel } from '@/components/MediaCarousel';
 import { CookingModeModal } from '@/components/CookingModeModal';
 import { M3ScreenHeader, type M3HeaderAction } from '@/components/M3Primitives';
 import {
+  formatIngredientLine,
   formatTagLabel,
   type IngredientItem,
   type StepItem,
@@ -313,10 +314,7 @@ export default function RecipeDetailScreen() {
                         <Text
                           style={[styles.itemText, isChecked && styles.checkedText]}
                         >
-                          {[item.qty, item.unit, item.name]
-                            .filter(Boolean)
-                            .join(' ')}
-                          {item.note ? ` (${item.note})` : ''}
+                          {formatIngredientLine(item)}
                         </Text>
                       </Pressable>
                     );

@@ -90,3 +90,25 @@ describe('sectionReducer', () => {
     expect((cleaned[0].items[0] as IngredientItem).name).toBe('Dal');
   });
 });
+
+import { formatIngredientLine } from '@/types/domain';
+
+describe('formatIngredientLine', () => {
+  it('formats ingredients cleanly as Ingredient - Quantity', () => {
+    expect(
+      formatIngredientLine({ name: 'Salt', qty: 'To taste', unit: '', note: '' }),
+    ).toBe('Salt - To taste');
+    expect(
+      formatIngredientLine({ name: 'Eggs', qty: '2', unit: '', note: '' }),
+    ).toBe('Eggs - 2');
+    expect(
+      formatIngredientLine({ name: 'Water', qty: '2 cups', unit: '', note: '' }),
+    ).toBe('Water - 2 cups');
+    expect(
+      formatIngredientLine({ name: 'Toor dal', qty: '1', unit: 'cup', note: 'soaked' }),
+    ).toBe('Toor dal - 1 cup (soaked)');
+    expect(
+      formatIngredientLine({ name: 'Coriander', qty: '', unit: '', note: 'chopped' }),
+    ).toBe('Coriander (chopped)');
+  });
+});

@@ -10,11 +10,12 @@ import {
 import { useKeepAwake } from 'expo-keep-awake';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import type {
-  IngredientItem,
-  RecipeDetail,
-  StepItem,
-  TextItem,
+import {
+  formatIngredientLine,
+  type IngredientItem,
+  type RecipeDetail,
+  type StepItem,
+  type TextItem,
 } from '@/types/domain';
 import { getM3GroupRadius, useTheme, type ThemeColors } from '@/lib/theme';
 
@@ -152,8 +153,7 @@ function CookingModeContent({
                         ) : null}
                       </View>
                       <Text style={[styles.largeText, checked && styles.checkedText]}>
-                        {[item.qty, item.unit, item.name].filter(Boolean).join(' ')}
-                        {item.note ? ` (${item.note})` : ''}
+                        {formatIngredientLine(item)}
                       </Text>
                     </Pressable>
                   );
