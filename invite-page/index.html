@@ -6,13 +6,28 @@
     <title>Join Savor Group</title>
     <style>
       :root {
-        --bg: #fff8f1;
-        --card: #ffffff;
-        --accent: #c85a32;
-        --accent-dark: #a34321;
-        --text: #2c1e16;
-        --muted: #6e5a4f;
-        --border: #ecd9c9;
+        --bg: #0E0E10;
+        --hero-bg: #DBDCE2;
+        --hero-blob: rgba(0, 0, 0, 0.08);
+        --hero-text: #111114;
+        --hero-muted: #3B3B44;
+        --cta-bg: #141418;
+        --cta-text: #F4F3F7;
+        --surface: #1C1C20;
+        --text-muted: #9F9FA9;
+      }
+      @media (prefers-color-scheme: light) {
+        :root {
+          --bg: #F6F6F9;
+          --hero-bg: #E4E4EC;
+          --hero-blob: rgba(255, 255, 255, 0.55);
+          --hero-text: #111114;
+          --hero-muted: #454550;
+          --cta-bg: #18181C;
+          --cta-text: #FFFFFF;
+          --surface: #FFFFFF;
+          --text-muted: #5E5E6A;
+        }
       }
       * {
         box-sizing: border-box;
@@ -23,82 +38,171 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: 24px;
+        padding: 20px;
         background: var(--bg);
-        color: var(--text);
+        color: var(--hero-text);
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        width: 100%;
+        max-width: 440px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
       }
       .card {
-        width: 100%;
-        max-width: 420px;
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 20px;
+        position: relative;
+        overflow: hidden;
+        background: var(--hero-bg);
+        color: var(--hero-text);
+        border-radius: 32px;
         padding: 32px 24px;
         text-align: center;
-        box-shadow: 0 12px 32px rgba(44, 30, 22, 0.08);
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .blob {
+        position: absolute;
+        border-radius: 50%;
+        background: var(--hero-blob);
+        pointer-events: none;
+      }
+      .blob-lg {
+        width: 190px;
+        height: 190px;
+        top: -46px;
+        right: -42px;
+      }
+      .blob-sm {
+        width: 150px;
+        height: 150px;
+        bottom: -58px;
+        left: -34px;
+      }
+      .card > *:not(.blob) {
+        position: relative;
+        z-index: 1;
+      }
+      .eyebrow {
+        align-self: center;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.08);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
       }
       h1 {
-        margin: 0 0 8px;
-        font-size: 24px;
+        margin: 0;
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
       }
-      p {
-        margin: 0 0 20px;
-        color: var(--muted);
-        line-height: 1.5;
+      .subtitle {
+        margin: 0;
+        color: var(--hero-muted);
+        font-size: 15px;
+        font-style: italic;
+        line-height: 1.45;
       }
       .code-box {
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 32px;
+        font-size: 30px;
         font-weight: 700;
         letter-spacing: 0.22em;
-        background: var(--bg);
-        border: 2px dashed var(--accent);
-        border-radius: 14px;
-        padding: 16px;
-        margin: 16px 0 20px;
-        color: var(--accent-dark);
+        background: rgba(0, 0, 0, 0.05);
+        border: 2px dashed var(--hero-muted);
+        border-radius: 18px;
+        padding: 16px 12px;
+        margin: 4px 0;
+        color: var(--hero-text);
         user-select: all;
+        word-break: break-all;
       }
       .btn {
         display: block;
         width: 100%;
-        padding: 14px 18px;
-        border-radius: 12px;
+        padding: 14px 20px;
+        border-radius: 999px;
         border: none;
-        font-size: 16px;
-        font-weight: 600;
+        font: inherit;
+        font-size: 15px;
+        font-weight: 800;
         cursor: pointer;
         text-decoration: none;
-        margin-bottom: 10px;
+        transition: opacity 140ms ease, background-color 140ms ease;
       }
       .btn-primary {
-        background: var(--accent);
-        color: #fff;
+        background: var(--cta-bg);
+        color: var(--cta-text);
+      }
+      .btn-primary:hover {
+        opacity: 0.9;
       }
       .btn-secondary {
-        background: #f5e6d8;
-        color: var(--text);
+        background: transparent;
+        border: 1.5px dashed var(--hero-muted);
+        color: var(--hero-text);
       }
-      .hint {
-        margin-top: 16px;
+      .btn-secondary:hover {
+        background: rgba(0, 0, 0, 0.06);
+      }
+      .hint-card {
+        background: var(--surface);
+        color: var(--text-muted);
+        border-radius: 20px;
+        padding: 16px 18px;
         font-size: 13px;
-        color: var(--muted);
+        line-height: 1.5;
+        text-align: center;
+      }
+      .hint-card strong {
+        color: #F4F3F7;
+      }
+      @media (prefers-color-scheme: light) {
+        .hint-card strong {
+          color: #141418;
+        }
+      }
+      .dl-link {
+        display: inline-block;
+        margin-top: 8px;
+        font-weight: 700;
+        text-decoration: underline;
+        text-decoration-style: dotted;
+        text-underline-offset: 4px;
+        color: inherit;
       }
     </style>
   </head>
   <body>
-    <main class="card">
-      <h1>Savor Invite</h1>
-      <p id="subtitle">You were invited to join a shared family cookbook.</p>
-      <div class="code-box" id="codeDisplay">------</div>
-      <a class="btn btn-primary" id="openAppBtn" href="savor://join">Open in Savor</a>
-      <button class="btn btn-secondary" id="copyBtn" type="button">Copy Invite Code</button>
-      <p class="hint">
-        If the app doesn't open automatically, open <strong>Savor</strong>, go to
-        <strong>Groups → Join with Code</strong>, and paste the code above.
-      </p>
-    </main>
+    <div class="wrap">
+      <main class="card">
+        <span class="blob blob-lg" aria-hidden="true"></span>
+        <span class="blob blob-sm" aria-hidden="true"></span>
+        <span class="eyebrow">GROUP INVITE &middot; SAVOR</span>
+        <h1>Savor Invite</h1>
+        <p class="subtitle" id="subtitle">You were invited to join a shared family cookbook.</p>
+        <div class="code-box" id="codeDisplay">------</div>
+        <a class="btn btn-primary" id="openAppBtn" href="savor://join">Open in Savor</a>
+        <button class="btn btn-secondary" id="copyBtn" type="button">Copy Invite Code</button>
+      </main>
+      <div class="hint-card">
+        If the app doesn&rsquo;t open automatically, open <strong>Savor</strong>, go to
+        <strong>Groups &rarr; Join with Code</strong>, and paste the code above.
+        <br />
+        <a
+          class="dl-link"
+          href="https://github.com/T1n777/savor/releases/latest/download/Savor-v0.1.0.apk"
+        >
+          New here? Download Savor APK (v0.1.0) &rarr;
+        </a>
+      </div>
+    </div>
     <script>
       (function () {
         var params = new URLSearchParams(window.location.search);
@@ -113,9 +217,14 @@
           var deepLink = "savor://join/" + encodeURIComponent(code);
           codeEl.textContent = code;
           openBtn.href = deepLink;
-          window.location.href = deepLink;
+          if (/Android/i.test(navigator.userAgent)) {
+            window.setTimeout(function () {
+              window.location.href = deepLink;
+            }, 350);
+          }
         } else {
-          subtitle.textContent = "No invite code was found in this link. Ask the group owner for a fresh invite.";
+          subtitle.textContent =
+            "No invite code was found in this link. Ask the group owner for a fresh invite.";
           openBtn.style.display = "none";
           copyBtn.style.display = "none";
         }
@@ -125,7 +234,9 @@
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(code).then(function () {
               copyBtn.textContent = "Copied!";
-              setTimeout(function () { copyBtn.textContent = "Copy Invite Code"; }, 2000);
+              window.setTimeout(function () {
+                copyBtn.textContent = "Copy Invite Code";
+              }, 2000);
             });
           } else {
             var ta = document.createElement("textarea");
@@ -135,6 +246,9 @@
             document.execCommand("copy");
             document.body.removeChild(ta);
             copyBtn.textContent = "Copied!";
+            window.setTimeout(function () {
+              copyBtn.textContent = "Copy Invite Code";
+            }, 2000);
           }
         });
       })();

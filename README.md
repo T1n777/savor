@@ -2,6 +2,7 @@
 
 A private Android family recipe app with unlimited-length photo/video uploads, dynamic recipe sections, required Diet + custom tags, live group sync, and owner-controlled collaborative editing.
 
+- **Live Website & Group Invite Portal:** [https://t1n777.github.io/savor/](https://t1n777.github.io/savor/)
 - **Implementation plan:** [docs/PLAN.md](docs/PLAN.md)
 - **Setup & APK release guide:** [docs/SETUP.md](docs/SETUP.md)
 
@@ -28,4 +29,5 @@ npm run check:functions  # Deno typecheck for all 5 Supabase Edge Functions
 - `supabase/migrations/` — Postgres schema, triggers, RLS policies, and transactional RPCs
 - `supabase/functions/` — Garage S3 multipart upload, signed streaming URL, notification, and GC Edge Functions
 - `supabase/tests/` — pgTAP test suite (run in GitHub Actions CI)
-- `invite-page/` — static redirect page for WhatsApp invite links
+- `site/` — Material 3 Expressive static showcase & group invite deep-link site (deployed via GitHub Pages)
+- `invite-page/` — standalone static redirect page for WhatsApp invite links

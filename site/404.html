@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-accent="monochrome">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Savor — Redirecting</title>
+    <meta name="theme-color" content="#0E0E10" />
+    <link rel="icon" type="image/png" href="/savor/favicon.png" />
+    <script>
+      (function () {
+        var validModes = { dark: 1, light: 1 };
+        var validAccents = { monochrome: 1, terracotta: 1, sage: 1, lavender: 1 };
+        try {
+          var mode = localStorage.getItem("savor_site_mode");
+          var accent = localStorage.getItem("savor_site_accent");
+          document.documentElement.dataset.mode = validModes[mode] ? mode : "dark";
+          document.documentElement.dataset.accent = validAccents[accent] ? accent : "monochrome";
+        } catch (e) {
+          document.documentElement.dataset.mode = "dark";
+          document.documentElement.dataset.accent = "monochrome";
+        }
+
+        // Immediately redirect /savor/join/XXXXXX or /join/XXXXXX -> /savor/?code=XXXXXX
+        var match = window.location.pathname.match(/\/join\/([A-Za-z0-9]{4,12})\/?$/i);
+        var params = new URLSearchParams(window.location.search);
+        var raw = (match && match[1]) || params.get("code") || "";
+        var code = raw.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+        if (code.length >= 4) {
+          window.__savorRedirectCode = code;
+          window.__savorRedirectTarget = "/savor/?code=" + encodeURIComponent(code);
+          window.location.replace(window.__savorRedirectTarget);
+        }
+      })();
+    </script>
+    <style>
+      :root {
+        --bg: #0E0E10;
+        --surface: #1C1C20;
+        --hero-bg: #DBDCE2;
+        --hero-blob: rgba(0, 0, 0, 0.08);
+        --hero-text: #111114;
+        --hero-muted: #3B3B44;
+        --cta-bg: #141418;
+        --cta-text: #F4F3F7;
+        --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      html[data-mode="light"] {
+        --bg: #F6F6F9;
+        --surface: #FFFFFF;
+        --hero-bg: #E4E4EC;
+        --hero-blob: rgba(255, 255, 255, 0.55);
+        --hero-text: #111114;
+        --hero-muted: #454550;
+        --cta-bg: #18181C;
+        --cta-text: #FFFFFF;
+      }
+      html[data-mode="dark"][data-accent="terracotta"] { --hero-bg: #EDD3C9; --hero-blob: rgba(92,34,14,.10); --hero-text: #26110A; --hero-muted: #583B31; --cta-bg: #4C1603; --cta-text: #FFDBCF; }
+      html[data-mode="dark"][data-accent="sage"] { --hero-bg: #D1E5D5; --hero-blob: rgba(15,58,29,.10); --hero-text: #0F2215; --hero-muted: #354F3D; --cta-bg: #0E381D; --cta-text: #C4F0CE; }
+      html[data-mode="dark"][data-accent="lavender"] { --hero-bg: #DFD7F2; --hero-blob: rgba(48,26,94,.10); --hero-text: #1C1330; --hero-muted: #4A3E63; --cta-bg: #331E5C; --cta-text: #EADDFF; }
+      html[data-mode="light"][data-accent="terracotta"] { --hero-bg: #F6E0D7; --hero-blob: rgba(255,255,255,.55); --hero-text: #26110A; --hero-muted: #5E4035; --cta-bg: #9A3F1E; --cta-text: #FFFFFF; }
+      html[data-mode="light"][data-accent="sage"] { --hero-bg: #DCEEE0; --hero-blob: rgba(255,255,255,.55); --hero-text: #0F2215; --hero-muted: #395441; --cta-bg: #2B6A3E; --cta-text: #FFFFFF; }
+      html[data-mode="light"][data-accent="lavender"] { --hero-bg: #EAE3F8; --hero-blob: rgba(255,255,255,.55); --hero-text: #1C1330; --hero-muted: #4E4368; --cta-bg: #5B4393; --cta-text: #FFFFFF; }
+
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--hero-text);
+        font-family: var(--font-sans);
+      }
+      .card {
+        position: relative;
+        overflow: hidden;
+        width: 100%;
+        max-width: 460px;
+        background: var(--hero-bg);
+        color: var(--hero-text);
+        border-radius: 32px;
+        padding: 36px 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        text-align: center;
+      }
+      .blob {
+        position: absolute;
+        border-radius: 50%;
+        background: var(--hero-blob);
+        pointer-events: none;
+      }
+      .blob-lg { width: 190px; height: 190px; top: -46px; right: -42px; }
+      .blob-sm { width: 150px; height: 150px; bottom: -58px; left: -34px; }
+      .card > *:not(.blob) { position: relative; z-index: 1; }
+      .eyebrow {
+        align-self: center;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.08);
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+      h1 {
+        margin: 0;
+        font-size: 2rem;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.08;
+      }
+      p {
+        margin: 0;
+        color: var(--hero-muted);
+        font-style: italic;
+        line-height: 1.5;
+      }
+      .code-box {
+        font-family: var(--font-mono);
+        font-size: 1.8rem;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        padding: 12px 16px;
+        border-radius: 16px;
+        border: 2px dashed var(--hero-muted);
+        display: none;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 6px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        padding: 13px 20px;
+        border-radius: 999px;
+        font-size: 0.94rem;
+        font-weight: 800;
+        text-decoration: none;
+      }
+      .btn-primary { background: var(--cta-bg); color: var(--cta-text); }
+      .btn-dashed { border: 1.5px dashed var(--hero-muted); color: var(--hero-text); }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <span class="blob blob-lg" aria-hidden="true"></span>
+      <span class="blob blob-sm" aria-hidden="true"></span>
+      <span class="eyebrow" id="eyebrow">404 &middot; SAVOR</span>
+      <h1 id="title">Page not found</h1>
+      <p id="subtitle">
+        That link didn&rsquo;t match a Savor page or group invite. Head back home or download the latest Android APK.
+      </p>
+      <div class="code-box" id="codeBox"></div>
+      <div class="actions">
+        <a class="btn btn-primary" id="primaryBtn" href="/savor/">Go to Savor Home</a>
+        <a
+          class="btn btn-dashed"
+          href="https://github.com/T1n777/savor/releases/latest/download/Savor-v0.1.0.apk"
+        >
+          Download APK &middot; v0.1.0
+        </a>
+      </div>
+    </main>
+    <script>
+      (function () {
+        if (window.__savorRedirectCode && window.__savorRedirectTarget) {
+          document.getElementById("eyebrow").textContent = "REDIRECTING · SAVOR";
+          document.getElementById("title").textContent = "Opening your invite";
+          document.getElementById("subtitle").textContent =
+            "Sending you to your Savor group invite link now.";
+          var box = document.getElementById("codeBox");
+          box.textContent = window.__savorRedirectCode;
+          box.style.display = "block";
+          var primary = document.getElementById("primaryBtn");
+          primary.textContent = "Continue to Invite";
+          primary.href = window.__savorRedirectTarget;
+        }
+      })();
+    </script>
+  </body>
+</html>

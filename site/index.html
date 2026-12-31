@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-accent="monochrome">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Savor — Private Family Recipe App for Android</title>
+    <meta
+      name="description"
+      content="Savor is a private Android family recipe app built with Material 3 Expressive. Share dishes live with family and friends, filter by diet and custom emoji categories, and cook hands-free."
+    />
+    <meta name="theme-color" content="#0E0E10" />
+    <meta property="og:title" content="Savor — Cook together. Keep every family recipe forever." />
+    <meta
+      property="og:description"
+      content="Private Android family recipe app with live group sync, diet guardrails, hands-free cooking mode, and Material You themes."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="assets/icon.png" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="apple-touch-icon" href="assets/icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        var validModes = { dark: 1, light: 1 };
+        var validAccents = { monochrome: 1, terracotta: 1, sage: 1, lavender: 1 };
+        try {
+          var mode = localStorage.getItem("savor_site_mode");
+          var accent = localStorage.getItem("savor_site_accent");
+          document.documentElement.dataset.mode = validModes[mode] ? mode : "dark";
+          document.documentElement.dataset.accent = validAccents[accent] ? accent : "monochrome";
+        } catch (e) {
+          document.documentElement.dataset.mode = "dark";
+          document.documentElement.dataset.accent = "monochrome";
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header" id="site-header">
+      <div class="container">
+        <div class="navbar-pill">
+          <a class="brand" href="#top" aria-label="Savor home">
+            <span class="brand-badge">
+              <img
+                src="assets/logo-mark.png"
+                alt=""
+                width="26"
+                height="26"
+                decoding="async"
+              />
+            </span>
+            <span class="brand-name">Savor</span>
+          </a>
+
+          <nav class="nav-links" aria-label="Primary">
+            <a href="#tour">App Tour</a>
+            <a href="#sync">Family Sync</a>
+            <a href="#architecture">Architecture</a>
+            <a href="#install">Install</a>
+          </nav>
+
+          <div class="nav-controls">
+            <div class="accent-picker" role="group" aria-label="Material You accent color">
+              <button
+                type="button"
+                class="swatch-btn"
+                data-set-accent="monochrome"
+                aria-label="Monochrome accent"
+                aria-pressed="true"
+                title="Monochrome"
+              >
+                <span class="swatch-dot" style="background: #e4e3e8"></span>
+              </button>
+              <button
+                type="button"
+                class="swatch-btn"
+                data-set-accent="terracotta"
+                aria-label="Terracotta accent"
+                aria-pressed="false"
+                title="Terracotta"
+              >
+                <span class="swatch-dot" style="background: #e68a6a"></span>
+              </button>
+              <button
+                type="button"
+                class="swatch-btn"
+                data-set-accent="sage"
+                aria-label="Sage accent"
+                aria-pressed="false"
+                title="Sage"
+              >
+                <span class="swatch-dot" style="background: #8ec99e"></span>
+              </button>
+              <button
+                type="button"
+                class="swatch-btn"
+                data-set-accent="lavender"
+                aria-label="Lavender accent"
+                aria-pressed="false"
+                title="Lavender"
+              >
+                <span class="swatch-dot" style="background: #c4b5fd"></span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              class="icon-btn"
+              id="mode-toggle"
+              aria-label="Switch to light mode"
+              title="Toggle light or dark mode"
+            >
+              <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="4"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+              </svg>
+              <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+            </button>
+
+            <a
+              class="pill-btn pill-primary nav-cta"
+              href="https://github.com/T1n777/savor/releases/latest/download/Savor-v0.1.0.apk"
+            >
+              Download APK
+            </a>
+
+            <button
+              type="button"
+              class="icon-btn menu-toggle"
+              id="menu-toggle"
+              aria-label="Open navigation menu"
+              aria-expanded="false"
+              aria-controls="mobile-menu"
+            >
+              <svg class="icon-menu" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16"></path>
+              </svg>
+              <svg class="icon-close" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <nav class="mobile-menu" id="mobile-menu" aria-label="Mobile navigation" hidden>
+          <a href="#tour">App Tour</a>
+          <a href="#sync">Family Sync</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#install">Install</a>
+          <a
+            class="pill-btn pill-primary mobile-menu-cta"
+            href="https://github.com/T1n777/savor/releases/latest/download/Savor-v0.1.0.apk"
+          >
+            Download APK · v0.1.0
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Dynamic Group Invite Deep-Link Banner (revealed only when ?code= or #code is present) -->
+      <section class="section invite-section" id="invite-banner" aria-labelledby="invite-heading" hidden>
+        <div class="container">
+          <div class="m3-hero-card invite-card">
+            <span class="hero-blob hero-blob-lg" aria-hidden="true"></span>
+            <span class="hero-blob hero-blob-sm" aria-hidden="true"></span>
+
+            <div class="invite-top-row">
+              <span class="hero-eyebrow">GROUP INVITE · SAVOR</span>
+              <button
+                type="button"
+                class="invite-dismiss"
+                id="inviteDismissBtn"
+                aria-label="Dismiss invite banner"
+              >
+                Dismiss
+              </button>
+            </div>
+
+            <div class="invite-layout">
+              <div class="invite-copy">
+                <h2 id="invite-heading" class="invite-title">
+                  You&rsquo;ve been invited to a shared cookbook
+                </h2>
+                <p class="hero-subtitle">
+                  Open this link on Android to jump straight into the group, or copy the invite code below.
+                </p>
+                <div class="invite-code-box" id="inviteCodeDisplay" aria-live="polite">------</div>
+                <p class="invite-tip">
+                  If Savor doesn&rsquo;t open automatically, open the app, go to
+                  <strong>Groups &rarr; Join with Code</strong>, and paste the code above.
+                </p>
+              </div>
+
+              <div class="invite-actions">
+                <a class="pill-btn pill-hero-primary" id="inviteOpenBtn" href="savor://join">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                  </svg>
+                  Open in Savor
+                </a>
+                <button class="pill-btn pill-hero-dashed" id="inviteCopyBtn" type="button">
+                  Copy Invite Code
+                </button>
+                <a
+                  class="invite-download-link"
+                  href="https://github.com/T1n777/savor/releases/latest/download/Savor-v0.1.0.apk"
+                >
+                  New here? Download Savor APK (v0.1.0) &rarr;
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Hero Section -->
+      <section class="section hero-section" id="top">
+        <div class="container hero-grid">
+          <div class="m3-hero-card hero-card-main">
+            <span class="hero-blob hero-blob-lg" aria-hidden="true"></span>
+            <span class="hero-blob hero-blob-sm" aria-hidden="true"></span>
+
+            <span class="hero-eyebrow">ANDROID &middot; MATERIAL 3 EXPRESSIVE</span>
+
+            <h1 class="hero-title">
+              Cook together.<br />
+              Keep every family recipe forever.
+            </h1>
+
+            <p class="hero-subtitle">
+              Share dishes live with family and friends, filter by diet and custom emoji categories, and cook hands-free &mdash; no subscriptions, no ads.
+            </p>
+
+            <div class="hero-cta-row">
+              <a
+                class="pill-btn pill-hero-primary"
+                href="https://github.com/T1n777/savor/releases/latest/download/Savor-v0.1.0.apk"
+              >
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                Download APK &middot; v0.1.0
+              </a>
+              <a
+                class="pill-btn pill-hero-dashed"
+                href="https://github.com/T1n777/savor/releases/tag/v0.1.0"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub Release
+              </a>
+            </div>
+
+            <ul class="hero-chips" aria-label="App specifications">
+              <li class="hero-chip">Android 7.0+</li>
+              <li class="hero-chip">Universal APK</li>
+              <li class="hero-chip">~59 MB</li>
+              <li class="hero-chip">Google Sign-In</li>
+            </ul>
+          </div>
+
+          <div class="hero-visual">
+            <div class="phone-frame phone-frame-hero">
+              <span class="phone-btn phone-btn-power" aria-hidden="true"></span>
+              <span class="phone-btn phone-btn-vol" aria-hidden="true"></span>
+              <div class="phone-screen">
+                <span class="phone-camera" aria-hidden="true"></span>
+                <img
+                  id="hero-screen-img"
+                  class="phone-img"
+                  src="assets/screenshots/01-cookbook.webp"
+                  alt="Savor cookbook screen showing diet badges, connected Material 3 cards, and cover photos"
+                  width="720"
+                  height="1616"
+                  decoding="async"
+                />
+                <div class="phone-fallback" aria-hidden="true">
+                  <span class="phone-fallback-mark">
+                    <img src="assets/logo-mark.png" alt="" width="40" height="40" />
+                  </span>
+                  <span class="phone-fallback-label" id="hero-fallback-label">Cookbook &amp; Diet Badges</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="hero-preview-pills" role="group" aria-label="Quick screen previews">
+              <button
+                type="button"
+                class="preview-pill is-active"
+                data-hero-slide="0"
+                aria-pressed="true"
+              >
+                Cookbook
+              </button>
+              <button
+                type="button"
+                class="preview-pill"
+                data-hero-slide="3"
+                aria-pressed="false"
+              >
+                Cooking Mode
+              </button>
+              <button
+                type="button"
+                class="preview-pill"
+                data-hero-slide="4"
+                aria-pressed="false"
+              >
+                Group Sync
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interactive 8-Screen App Tour -->
+      <section class="section" id="tour" aria-labelledby="tour-heading">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-eyebrow">APP TOUR</span>
+            <h2 id="tour-heading" class="section-title">Eight real screens from a Pixel 10a</h2>
+            <p class="section-subtitle">
+              Every workflow from fast dinner lookup to live family sharing &mdash; captured directly on hardware.
+            </p>
+          </div>
+
+          <div class="tour-tablist-wrap">
+            <div class="tour-tablist" role="tablist" aria-label="Savor app screens" id="tour-tablist">
+              <button type="button" role="tab" id="tour-tab-0" class="tour-tab is-active" aria-selected="true" aria-controls="tour-panel" data-slide-index="0">Cookbook</button>
+              <button type="button" role="tab" id="tour-tab-1" class="tour-tab" aria-selected="false" aria-controls="tour-panel" tabindex="-1" data-slide-index="1">Smart Filter</button>
+              <button type="button" role="tab" id="tour-tab-2" class="tour-tab" aria-selected="false" aria-controls="tour-panel" tabindex="-1" data-slide-index="2">Recipe Detail</button>
+              <button type="button" role="tab" id="tour-tab-3" class="tour-tab" aria-selected="false" aria-controls="tour-panel" tabindex="-1" data-slide-index="3">Cooking Mode</button>
+              <button type="button" role="tab" id="tour-tab-4" class="tour-tab" aria-selected="false" aria-controls="tour-panel" tabindex="-1" data-slide-index="4">Group Sync</button>
+              <button type="button" role="tab" id="tour-tab-5" class="tour-tab" aria-selected="false" aria-controls="tour-panel" tabindex="-1" data-slide-index="5">Categories</button>
+              <button type="button" role="tab" id="tour-tab-6" class="tour-tab" aria-selected="false" aria-controls="tour-panel" tabindex="-1" data-slide-index="6">Multi-Select</button>
+              <button type="button" role="tab" id="tour-tab-7" class="tour-tab" aria-selected="false" aria-controls="tour-panel" tabindex="-1" data-slide-index="7">Material You</button>
+            </div>
+          </div>
+
+          <div class="tour-grid" role="tabpanel" id="tour-panel" aria-labelledby="tour-tab-0">
+            <div class="tour-phone-col">
+              <div class="phone-frame phone-frame-tour">
+                <span class="phone-btn phone-btn-power" aria-hidden="true"></span>
+                <span class="phone-btn phone-btn-vol" aria-hidden="true"></span>
+                <div class="phone-screen">
+                  <span class="phone-camera" aria-hidden="true"></span>
+                  <img
+                    id="tour-screen-img"
+                    class="phone-img"
+                    src="assets/screenshots/01-cookbook.webp"
+                    alt="Cookbook & Diet Badges screenshot from Pixel 10a"
+                    width="720"
+                    height="1616"
+                    decoding="async"
+                  />
+                  <div class="phone-fallback" aria-hidden="true">
+                    <span class="phone-fallback-mark">
+                      <img src="assets/logo-mark.png" alt="" width="40" height="40" />
+                    </span>
+                    <span class="phone-fallback-label" id="tour-fallback-label">Cookbook &amp; Diet Badges</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tour-stepper">
+                <button
+                  type="button"
+                  class="circle-nav-btn"
+                  id="tour-prev"
+                  aria-label="Previous screen"
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                  </svg>
+                </button>
+                <span class="tour-counter" id="tour-counter" aria-live="polite">1 / 8</span>
+                <button
+                  type="button"
+                  class="circle-nav-btn"
+                  id="tour-next"
+                  aria-label="Next screen"
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="tour-details-col">
+              <div class="tour-heading-block">
+                <span class="tour-step-badge" id="tour-step-badge">SCREEN 01 &middot; PIXEL 10A</span>
+                <h3 class="tour-slide-title" id="tour-slide-title">Cookbook &amp; Diet Badges</h3>
+                <p class="tour-slide-subtitle" id="tour-slide-subtitle">
+                  🥬 Veg, 🥚 Egg, and 🍗 Non-Veg indicators paired with connected Material 3 cards and live cover photos.
+                </p>
+              </div>
+
+              <div class="m3-stack" id="tour-highlights">
+                <!-- Synchronized by app.js; initial SSR state for Screen 1 -->
+                <div class="m3-stack-item tour-highlight-item">
+                  <span class="tile-badge" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                      <path d="M2 17l10 5 10-5"></path>
+                      <path d="M2 12l10 5 10-5"></path>
+                    </svg>
+                  </span>
+                  <div class="tile-body">
+                    <h4 class="tile-title">Clear Diet Badges</h4>
+                    <p class="tile-text">Every recipe carries a required 🥬 Veg, 🥚 Egg, or 🍗 Non-Veg badge right on the card.</p>
+                  </div>
+                </div>
+                <div class="m3-stack-item tour-highlight-item">
+                  <span class="tile-badge" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+                      <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                      <polyline points="21 15 16 10 5 21"></polyline>
+                    </svg>
+                  </span>
+                  <div class="tile-body">
+                    <h4 class="tile-title">Live Cover Photos</h4>
+                    <p class="tile-text">Connected M3 card stacks highlight your dish photography without noisy 1px borders.</p>
+                  </div>
+                </div>
+                <div class="m3-stack-item tour-highlight-item">
+                  <span class="tile-badge" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M20 6L9 17l-5-5"></path>
+                    </svg>
+                  </span>
+                  <div class="tile-body">
+                    <h4 class="tile-title">Offline-Ready List</h4>
+                    <p class="tile-text">Your cookbook opens immediately from local MMKV cache, even without kitchen Wi-Fi.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tour-theme-tip" id="tour-theme-tip" hidden>
+                <button
+                  type="button"
+                  class="pill-btn pill-primary"
+                  id="apply-terracotta-light"
+                >
+                  Try switching to Terracotta + Light in the top bar &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How Family Sync & Diet Guardrails Work -->
+      <section class="section" id="sync" aria-labelledby="sync-heading">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-eyebrow">FAMILY SYNC</span>
+            <h2 id="sync-heading" class="section-title">Share the right dishes with the right table</h2>
+            <p class="section-subtitle">
+              Keep one master cookbook while each group sees only the categories and diet types you allow.
+            </p>
+          </div>
+
+          <div class="sync-compare-grid">
+            <article class="sync-column">
+              <div class="sync-col-head">
+                <div>
+                  <span class="sync-col-kicker">GROUP EXAMPLE 01</span>
+                  <h3 class="sync-col-title">Family Kitchen</h3>
+                </div>
+                <div class="sync-pill-row">
+                  <span class="tonal-chip">Share all</span>
+                  <span class="tonal-chip">Any diet</span>
+                </div>
+              </div>
+              <div class="m3-stack">
+                <div class="m3-stack-item">
+                  <span class="tile-badge" aria-hidden="true">🏠</span>
+                  <div class="tile-body">
+                    <h4 class="tile-title">Full Cookbook Access</h4>
+                    <p class="tile-text">Every recipe and category syncs live so family always has the latest tweaks.</p>
+                  </div>
+                </div>
+                <div class="m3-stack-item">
+                  <span class="tile-badge" aria-hidden="true">🍽️</span>
+                  <div class="tile-body">
+                    <h4 class="tile-title">Veg, Egg &amp; Non-Veg</h4>
+                    <p class="tile-text">No dietary exclusions applied; weekend roasts and weeknight dals live side by side.</p>
+                  </div>
+                </div>
+                <div class="m3-stack-item">
+                  <span class="tile-badge" aria-hidden="true">🔐</span>
+                  <div class="tile-body">
+                    <h4 class="tile-title">Owner-Locked or Collaborative</h4>
+                    <p class="tile-text">Keep originals owner-only, or enable collaborative editing for trusted family members.</p>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="sync-column">
+              <div class="sync-col-head">
+                <div>
+                  <span class="sync-col-kicker">GROUP EXAMPLE 02</span>
+                  <h3 class="sync-col-title">Vegetarian Friends</h3>
+                </div>
+                <div class="sync-pill-row">
+                  <span class="tonal-chip">Selected categories</span>
+                  <span class="tonal-chip tonal-chip-accent">Veg only</span>
+                </div>
+              </div>
+              <div class="m3-stack">
+                <div class="m3-stack-item">
+                  <span class="tile-badge" aria-hidden="true">🏷️</span>
+                  <div class="tile-body">
+                    <h4 class="tile-title">Selected Category Rules</h4>
+                    <p class="tile-text">Share only chosen collections like Curries, Snacks, or Baking &mdash; keep drafts private.</p>
+                  </div>
+                </div>
+                <div class="m3-stack-item">
+                  <span class="tile-badge" aria-hidden="true">🥬</span>
+                  <div class="tile-body">
+                    <h4 class="tile-title">Database-Enforced Veg Guardrail</h4>
+                    <p class="tile-text">PostgreSQL Row-Level Security filters out Egg and Non-Veg dishes before data leaves the server.</p>
+                  </div>
+                </div>
+                <div class="m3-stack-item">
+                  <span class="tile-badge" aria-hidden="true">✨</span>
+                  <div class="tile-body">
+                    <h4 class="tile-title">Zero Accidental Leaks</h4>
+                    <p class="tile-text">Even if you add a Non-Veg dish to a shared category later, the guardrail hides it automatically.</p>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="m3-row-stack sync-pillars">
+            <div class="m3-row-item">
+              <span class="tile-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </span>
+              <h3 class="tile-title">Live Visibility Control</h3>
+              <p class="tile-text">
+                See an instant <em>&ldquo;You&rsquo;re sharing N recipes&rdquo;</em> count as you tweak categories, diet rules, or individual dishes.
+              </p>
+            </div>
+            <div class="m3-row-item">
+              <span class="tile-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+              </span>
+              <h3 class="tile-title">Owner &amp; Edit Permissions</h3>
+              <p class="tile-text">
+                Toggle allow-edit per group and lock individual heirloom recipes so nobody overwrites Grandma&rsquo;s original.
+              </p>
+            </div>
+            <div class="m3-row-item">
+              <span class="tile-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+              </span>
+              <h3 class="tile-title">One-Tap Save Copy</h3>
+              <p class="tile-text">
+                Fork any shared dish into your private cookbook &mdash; matching emoji categories and HSL colors come along automatically.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Under-the-Hood Architecture Bento -->
+      <section class="section" id="architecture" aria-labelledby="arch-heading">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-eyebrow">ARCHITECTURE</span>
+            <h2 id="arch-heading" class="section-title">Built to stay fast, private, and durable</h2>
+            <p class="section-subtitle">
+              Real infrastructure choices made for kitchen reliability and long-term family ownership.
+            </p>
+          </div>
+
+          <div class="m3-bento">
+            <article class="bento-card">
+              <div class="bento-head">
+                <span class="tile-badge tile-badge-lg" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                    <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+                    <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                    <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                  </svg>
+                </span>
+                <div class="bento-chips">
+                  <span class="mono-chip">MMKV</span>
+                  <span class="mono-chip">TanStack Query</span>
+                </div>
+              </div>
+              <h3 class="bento-title">Offline-First Cache</h3>
+              <p class="bento-text">
+                Persisted queries in <strong>MMKV</strong> keep every ingredient list, method step, and cooking timer readable with zero signal at the stove.
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="bento-head">
+                <span class="tile-badge tile-badge-lg" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                    <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+                  </svg>
+                </span>
+                <div class="bento-chips">
+                  <span class="mono-chip">10 MB Multipart</span>
+                  <span class="mono-chip">Garage S3</span>
+                </div>
+              </div>
+              <h3 class="bento-title">Unlimited Video Uploads</h3>
+              <p class="bento-text">
+                Resumable 10 MB multipart uploads and streaming signed URLs via self-hosted <strong>Garage S3</strong> &mdash; record full cooking sessions without length limits.
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="bento-head">
+                <span class="tile-badge tile-badge-lg" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <path d="M9 12l2 2 4-4"></path>
+                  </svg>
+                </span>
+                <div class="bento-chips">
+                  <span class="mono-chip">PostgreSQL RLS</span>
+                  <span class="mono-chip">15 Tables</span>
+                </div>
+              </div>
+              <h3 class="bento-title">Database-Enforced Privacy</h3>
+              <p class="bento-text">
+                Strict <strong>PostgreSQL Row-Level Security</strong> across 15 tables ensures hidden, private, or diet-filtered recipes never leak from the API.
+              </p>
+            </article>
+
+            <article class="bento-card">
+              <div class="bento-head">
+                <span class="tile-badge tile-badge-lg" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 3v5h5"></path>
+                    <path d="M3.05 13A9 9 0 1 0 6 5.3L3 8"></path>
+                    <path d="M12 7v5l4 2"></path>
+                  </svg>
+                </span>
+                <div class="bento-chips">
+                  <span class="mono-chip">Snapshots</span>
+                  <span class="mono-chip">One-Tap Restore</span>
+                </div>
+              </div>
+              <h3 class="bento-title">Full Revision History</h3>
+              <p class="bento-text">
+                Every edit snapshots a version so you can inspect what changed, compare quantities, and restore earlier recipes anytime.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3-Step Android Installation Guide -->
+      <section class="section" id="install" aria-labelledby="install-heading">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-eyebrow">INSTALL</span>
+            <h2 id="install-heading" class="section-title">Install Savor on Android in three steps</h2>
+            <p class="section-subtitle">
+              Direct signed APK from GitHub Releases &mdash; no Play Store required.
+            </p>
+          </div>
+
+          <div class="install-grid">
+            <div class="m3-stack">
+              <div class="m3-stack-item install-step">
+                <span class="step-num" aria-hidden="true">1</span>
+                <div class="tile-body">
+                  <h3 class="tile-title">Download <code>Savor-v0.1.0.apk</code></h3>
+                  <p class="tile-text">
+                    Grab the universal APK (~59 MB) supporting both <code>arm64-v8a</code> and <code>armeabi-v7a</code> Android 7.0+ phones.
+                  </p>
+                  <div class="step-action">
+                    <a
+                      class="pill-btn pill-primary"
+                      href="https://github.com/T1n777/savor/releases/latest/download/Savor-v0.1.0.apk"
+                    >
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                      </svg>
+                      Download Savor v0.1.0
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div class="m3-stack-item install-step">
+                <span class="step-num" aria-hidden="true">2</span>
+                <div class="tile-body">
+                  <h3 class="tile-title">Allow installation from your browser once</h3>
+                  <p class="tile-text">
+                    Open the downloaded APK. Android will prompt you to allow installs from your browser once &mdash; toggle it on and tap Install.
+                  </p>
+                </div>
+              </div>
+
+              <div class="m3-stack-item install-step">
+                <span class="step-num" aria-hidden="true">3</span>
+                <div class="tile-body">
+                  <h3 class="tile-title">Sign in with Google and share a 7-day invite link</h3>
+                  <p class="tile-text">
+                    Add your recipes, pick a Material You theme, and invite family or friends.
+                    <a class="inline-link" href="?code=SAVR26">Preview invite link screen &rarr;</a>
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <aside class="m3-card apk-verify-card" aria-labelledby="verify-heading">
+              <span class="section-eyebrow">VERIFIED BUILD</span>
+              <h3 id="verify-heading" class="verify-title">Signed APK details</h3>
+              <p class="verify-subtitle">
+                Signed with the release keystore using Android&rsquo;s V2/V3 APK Signature Scheme.
+              </p>
+
+              <div class="verify-meta-list">
+                <div class="verify-meta-row">
+                  <span class="verify-label">Version</span>
+                  <span class="verify-value">v0.1.0</span>
+                </div>
+                <div class="verify-meta-row">
+                  <span class="verify-label">Signature</span>
+                  <span class="verify-value">V2 / V3 Scheme</span>
+                </div>
+                <div class="verify-meta-row">
+                  <span class="verify-label">ABIs</span>
+                  <span class="verify-value">arm64-v8a &middot; armeabi-v7a</span>
+                </div>
+                <div class="verify-meta-row">
+                  <span class="verify-label">Min Android</span>
+                  <span class="verify-value">7.0 (API 24)</span>
+                </div>
+              </div>
+
+              <div class="sha-box">
+                <div class="sha-header">
+                  <span class="verify-label">Public SHA-1 fingerprint</span>
+                  <button
+                    type="button"
+                    class="sha-copy-btn"
+                    id="copy-sha-btn"
+                    data-copy="4C:71:43:7C:21:AC:90:AB:E5:B0:E1:BC:1C:1F:FE:D7:07:A7:80:E8"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <code class="sha-value">4C:71:43:7C:21:AC:90:AB:E5:B0:E1:BC:1C:1F:FE:D7:07:A7:80:E8</code>
+              </div>
+
+              <a
+                class="pill-btn pill-dashed verify-link"
+                href="https://github.com/T1n777/savor/releases/tag/v0.1.0"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View v0.1.0 Release Notes
+              </a>
+            </aside>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-card">
+          <div class="footer-brand-col">
+            <a class="brand" href="#top">
+              <span class="brand-badge">
+                <img
+                  src="assets/logo-mark.png"
+                  alt=""
+                  width="24"
+                  height="24"
+                  decoding="async"
+                />
+              </span>
+              <span class="brand-name">Savor</span>
+            </a>
+            <p class="footer-tagline">
+              Private family cookbook for Android. Built with Material 3 Expressive, Expo, and PostgreSQL RLS.
+            </p>
+          </div>
+
+          <nav class="footer-links" aria-label="Footer links">
+            <a href="https://github.com/T1n777/savor" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
+            <a href="https://github.com/T1n777/savor/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+            <a href="https://github.com/T1n777/savor/blob/main/docs/PLAN.md" target="_blank" rel="noopener noreferrer">PLAN.md</a>
+            <a href="https://github.com/T1n777/savor/blob/main/docs/SETUP.md" target="_blank" rel="noopener noreferrer">SETUP.md</a>
+          </nav>
+        </div>
+
+        <p class="footer-note">
+          All app tour screenshots are real captures from a Pixel 10a running Savor v0.1.0. Sample dish photography shown in screenshots via Wikimedia Commons (CC BY-SA).
+        </p>
+      </div>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>
